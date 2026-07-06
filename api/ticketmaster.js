@@ -104,8 +104,11 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800');
       return res.status(200).json(_cache.lastGood);
     } else {
+      // No events and no lastGood yet — short TTL so the CDN retries soon.
       _cache.data = responseData;
       _cache.timestamp = now;
+      res.setHeader('Cache-Control', forceRefresh ? 'no-store' : 's-maxage=300, stale-while-revalidate=60');
+      return res.status(200).json(responseData);
     }
 
     if (forceRefresh) {
