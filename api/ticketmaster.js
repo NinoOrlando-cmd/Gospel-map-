@@ -1,3 +1,6 @@
+import { estimateFromVenue, unknownVenueGuess } from './_venues.js';
+import { formatISODate } from './_dates.js';
+
 // Module-level in-memory cache. Survives across warm invocations of the same
 // serverless function instance. CDN s-maxage is the primary quota guard;
 // this is the secondary guard for CDN misses and the lastGood fallback store.
@@ -29,33 +32,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    var now2 = new Date();
-    var startDateTime = now2.toISOString().split('.')[0] + 'Z';
+    const rawEvents = await fetchAllPages(API_KEY);
 
-    const url = 'https://app.ticketmaster.com/discovery/v2/events.json' +
-      '?apikey=' + API_KEY +
-      '&stateCode=MA' +
-      '&size=50' +
-      '&sort=date,asc' +
-      '&startDateTime=' + startDateTime +
-      '&includeSpellcheck=yes';
-
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      const errText = await response.text();
-      if (_cache.lastGood) {
-        res.setHeader('Cache-Control', CDN_CACHE);
-        return res.status(200).json(_cache.lastGood);
-      }
-      return res.status(response.status).json({ error: errText });
-    }
-
-    const data = await response.json();
-
-    var events = [];
-    if (data._embedded && data._embedded.events) {
-      events = data._embedded.events.map(function(ev) {
+    var events = collapseShowtimes(rawEvents.map(function(ev) {
         const venue = ev._embedded && ev._embedded.venues
           ? ev._embedded.venues[0]
           : {};
@@ -63,35 +42,40 @@ export default async function handler(req, res) {
         const lat = venue.location ? parseFloat(venue.location.latitude) : null;
         const lng = venue.location ? parseFloat(venue.location.longitude) : null;
 
-        const capacity = venue.upcomingEvents
-          ? venue.upcomingEvents._total
-          : null;
-
-        const segment = ev.classifications && ev.classifications[0]
+        const segment = ev.classifications && ev.classifications[0] && ev.classifications[0].segment
           ? ev.classifications[0].segment.name.toLowerCase()
           : 'community';
+        const category = mapSegment(segment);
+
+        // Crowd = venue capacity x fill rate (see api/_venues.js).
+        // Ticketmaster's venue.upcomingEvents._total is a count of upcoming
+        // events at the venue, not its size, so it is no longer used.
+        const est = estimateFromVenue(venue.name, category) || unknownVenueGuess(category);
+        const localDate = ev.dates && ev.dates.start ? ev.dates.start.localDate : null;
 
         return {
           id: 'tm_' + ev.id,
           name: ev.name,
-          category: mapSegment(segment),
-          date: ev.dates && ev.dates.start ? formatDate(ev.dates.start.localDate) : 'TBD',
+          category: category,
+          date: localDate ? formatISODate(localDate) : 'TBD',
+          dateISO: localDate || null,
           time: ev.dates && ev.dates.start && ev.dates.start.localTime
             ? formatTime(ev.dates.start.localTime)
             : 'TBD',
           location: [venue.name, venue.city ? venue.city.name : ''].filter(Boolean).join(', '),
+          venueName: venue.name || '',
           lat: lat,
           lng: lng,
-          crowd: estimateCrowd(ev, venue),
-          capacity: capacity,
-          description: ev.info || ev.pleaseNote || ('Live event at ' + (venue.name || 'Massachusetts venue')),
+          crowd: est.crowd,
+          capacity: est.capacity,
+          crowdBasis: est.crowdBasis,
+          description: shorten(ev.info || ev.pleaseNote || ('Live event at ' + (venue.name || 'Massachusetts venue')), 200),
           source: 'Ticketmaster',
           url: ev.url || ''
         };
       }).filter(function(ev) {
-        return ev.lat && ev.lng;
-      });
-    }
+        return ev.lat && ev.lng && !isAddOn(ev.name);
+      }));
 
     const responseData = { events: events };
 
@@ -132,23 +116,6 @@ function mapSegment(segment) {
   return 'community';
 }
 
-function estimateCrowd(ev, venue) {
-  var capacity = venue.upcomingEvents ? venue.upcomingEvents._total : null;
-  if (capacity && capacity > 100) return capacity;
-  var segment = ev.classifications && ev.classifications[0]
-    ? ev.classifications[0].segment.name.toLowerCase()
-    : '';
-  if (segment.includes('sport')) return 18000;
-  if (segment.includes('music')) return 5000;
-  return 2000;
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return 'TBD';
-  var d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
 function formatTime(timeStr) {
   if (!timeStr) return 'TBD';
   var parts = timeStr.split(':');
@@ -157,4 +124,88 @@ function formatTime(timeStr) {
   var ampm = h >= 12 ? 'PM' : 'AM';
   h = h % 12 || 12;
   return h + ':' + m + ' ' + ampm;
+}
+
+// Ticketmaster returns at most 200 events per page and 1,000 per search.
+// 30 days of Massachusetts events can be more than that; we take the first
+// 1,000 by date, which covers roughly the next few weeks.
+const PAGE_SIZE = 200;
+const MAX_PAGES = 5;
+const WINDOW_DAYS = 30;
+
+async function fetchAllPages(apiKey) {
+  const start = new Date();
+  const end = new Date(start.getTime() + WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const fmt = function(d) { return d.toISOString().split('.')[0] + 'Z'; };
+
+  const pageUrl = function(page) {
+    return 'https://app.ticketmaster.com/discovery/v2/events.json' +
+      '?apikey=' + apiKey +
+      '&stateCode=MA' +
+      '&size=' + PAGE_SIZE +
+      '&page=' + page +
+      '&sort=date,asc' +
+      '&startDateTime=' + fmt(start) +
+      '&endDateTime=' + fmt(end);
+  };
+
+  const first = await fetch(pageUrl(0));
+  if (!first.ok) {
+    throw new Error('Ticketmaster ' + first.status + ': ' + (await first.text()).slice(0, 200));
+  }
+  const firstData = await first.json();
+  let events = (firstData._embedded && firstData._embedded.events) || [];
+  const totalPages = Math.min(MAX_PAGES, (firstData.page && firstData.page.totalPages) || 1);
+
+  // One page at a time with a short pause: Ticketmaster allows 5 requests a second.
+  for (let p = 1; p < totalPages; p++) {
+    await new Promise(function(r) { setTimeout(r, 250); });
+    try {
+      const r = await fetch(pageUrl(p));
+      if (!r.ok) break;
+      const d = await r.json();
+      events = events.concat((d._embedded && d._embedded.events) || []);
+    } catch (e) {
+      break; // keep what we have
+    }
+  }
+  return events;
+}
+
+// Same show, same venue, same day (matinee + evening, hourly tours) -> one card
+// listing the times. Input must be sorted by date and time.
+function collapseShowtimes(events) {
+  const byKey = {};
+  const out = [];
+  events.forEach(function(ev) {
+    const key = (ev.name || '').toLowerCase().trim() + '|' + ev.venueName.toLowerCase() + '|' + ev.date;
+    const existing = byKey[key];
+    if (!existing) {
+      ev.times = [ev.time];
+      byKey[key] = ev;
+      out.push(ev);
+    } else if (existing.times.indexOf(ev.time) === -1) {
+      existing.times.push(ev.time);
+    }
+  });
+  out.forEach(function(ev) {
+    if (ev.times.length > 3) {
+      ev.time = ev.times[0] + ' (+' + (ev.times.length - 1) + ' more)';
+    } else {
+      ev.time = ev.times.join(', ');
+    }
+    delete ev.times;
+    delete ev.venueName;
+  });
+  return out;
+}
+
+// Parking passes and similar add-ons are listed as events; they aren't crowds.
+function isAddOn(name) {
+  return /\bparking\b|\bpremium seating\b|\bsuite rental\b/i.test(name || '');
+}
+
+function shorten(text, max) {
+  if (!text || text.length <= max) return text || '';
+  return text.slice(0, max).replace(/\s+\S*$/, '') + '…';
 }
