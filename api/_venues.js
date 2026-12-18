@@ -30,6 +30,8 @@ const VENUES = [
   { match: ['massmutual center'], name: 'MassMutual Center', capacity: 8300, sports: 6800 },
   { match: ['tsongas center'], name: 'Tsongas Center', capacity: 7800, sports: 6500 },
   { match: ['agganis arena'], name: 'Agganis Arena', capacity: 7200, sports: 6300 },
+  { match: ['bright-landry'], name: 'Bright-Landry Hockey Center', capacity: 3095 },
+  { match: ['lawler arena'], name: 'Lawler Arena', capacity: 2549 },
   { match: ['roof at the case center', 'case gym'], name: 'Case Gym', capacity: 1800 },
 
   // Large music halls and amphitheaters
@@ -41,7 +43,7 @@ const VENUES = [
   { match: ['lowell memorial auditorium'], name: 'Lowell Memorial Auditorium', capacity: 2800 },
   { match: ['orpheum'], name: 'Orpheum Theatre', capacity: 2700 },
   { match: ['symphony hall'], name: 'Symphony Hall', capacity: 2625 },
-  { match: ['citizens bank opera house'], name: 'Citizens Bank Opera House', capacity: 2500 },
+  { match: ['citizens bank opera house', 'citizens opera house'], name: 'Citizens Bank Opera House', capacity: 2500 },
   { match: ['house of blues'], name: 'House of Blues Boston', capacity: 2425 },
   { match: ['hanover theatre'], name: 'Hanover Theatre', capacity: 2300 },
   { match: ['melody tent'], name: 'Cape Cod Melody Tent', capacity: 2300 },
@@ -59,6 +61,7 @@ const VENUES = [
   { match: ['royale'], name: 'Royale', capacity: 1200 },
   { match: ['paradise rock club'], name: 'Paradise Rock Club', capacity: 933 },
   { match: ['somerville theatre'], name: 'Somerville Theatre', capacity: 900 },
+  { match: ['blue ocean music hall'], name: 'Blue Ocean Music Hall', capacity: 800 },
   { match: ['the cabot'], name: 'The Cabot', capacity: 850 },
   { match: ['the grand (boston)', 'the grand boston'], name: 'The Grand', capacity: 800 },
   { match: ['middle east - downstairs'], name: 'Middle East Downstairs', capacity: 575 },
