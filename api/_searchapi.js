@@ -1,3 +1,6 @@
+// Helper, not a public endpoint (underscore files aren't URLs). Only api/refresh.js
+// runs this, once a day, so visitors can never spend SearchApi quota.
+// It keeps the (req, res) handler shape so refresh.js can call it unchanged.
 import { estimateFromVenue } from './_venues.js';
 import { formatISODate, isoFromMonthDay, timeFromWhen } from './_dates.js';
 
