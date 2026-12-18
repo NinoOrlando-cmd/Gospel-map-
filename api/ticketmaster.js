@@ -33,6 +33,8 @@ export default async function handler(req, res) {
 
   try {
     const rawEvents = await fetchAllPages(API_KEY);
+    // Today in Massachusetts, as YYYY-MM-DD.
+    const todayISO = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
     var events = collapseShowtimes(rawEvents.map(function(ev) {
         const venue = ev._embedded && ev._embedded.venues
@@ -74,7 +76,8 @@ export default async function handler(req, res) {
           url: ev.url || ''
         };
       }).filter(function(ev) {
-        return ev.lat && ev.lng && !isAddOn(ev.name);
+        // Multi-day runs that started earlier come back with their first date; skip them.
+        return ev.lat && ev.lng && !isAddOn(ev.name) && !(ev.dateISO && ev.dateISO < todayISO);
       }));
 
     const responseData = { events: events };
@@ -200,9 +203,10 @@ function collapseShowtimes(events) {
   return out;
 }
 
-// Parking passes and similar add-ons are listed as events; they aren't crowds.
+// Parking passes, fan passes, merchandise and other add-ons are listed as
+// events, but they aren't crowds; the main game or show is listed separately.
 function isAddOn(name) {
-  return /\bparking\b|\bpremium seating\b|\bsuite rental\b/i.test(name || '');
+  return /\bparking\b|\bpremium seating\b|\bsuite rental\b|\b(fan|court|vip|club) pass\b|\breplica\b|\bgame ball\b|\bupgrade\b|\badd-on\b|\bmeet (&|and) greet\b/i.test(name || '');
 }
 
 function shorten(text, max) {
