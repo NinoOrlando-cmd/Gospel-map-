@@ -1,7 +1,13 @@
 {
-  "crons": [
-    { "path": "/api/refresh", "schedule": "0 10 * * *" }
-  ],
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "daily-refresh": {
+      "schedule": "0 5 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/refresh",
+      "requestMethod": "GET"
+    }
+  },
   "functions": {
     "api/refresh.js": { "maxDuration": 60 }
   }
