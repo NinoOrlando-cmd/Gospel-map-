@@ -1,19 +1,20 @@
 // Module-level in-memory cache. Survives across warm invocations of the same
 // serverless function instance. CDN s-maxage is the primary quota guard;
 // this is the secondary guard for CDN misses and the lastGood fallback store.
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const CDN_CACHE = 's-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800';
 let _cache = { data: null, timestamp: 0, lastGood: null };
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET');
 
-  const forceRefresh = req.query.refresh === '1';
   const now = Date.now();
 
-  // Serve in-memory cache if still fresh and caller is not forcing a refresh.
-  if (!forceRefresh && _cache.data && (now - _cache.timestamp) < CACHE_TTL_MS) {
-    res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800');
+  // Serve in-memory cache if still fresh. (The public ?refresh=1 override was removed:
+  // it let anyone force paid searches.)
+  if (_cache.data && (now - _cache.timestamp) < CACHE_TTL_MS) {
+    res.setHeader('Cache-Control', CDN_CACHE);
     return res.status(200).json(_cache.data);
   }
 
@@ -21,7 +22,7 @@ export default async function handler(req, res) {
 
   if (!API_KEY) {
     if (_cache.lastGood) {
-      res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800');
+      res.setHeader('Cache-Control', CDN_CACHE);
       return res.status(200).json(_cache.lastGood);
     }
     return res.status(500).json({ error: 'SearchApi key not configured' });
@@ -114,26 +115,22 @@ export default async function handler(req, res) {
       // SearchAPI returned nothing — serve last-good data and reset timer.
       _cache.data = _cache.lastGood;
       _cache.timestamp = now;
-      res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800');
+      res.setHeader('Cache-Control', CDN_CACHE);
       return res.status(200).json(_cache.lastGood);
     } else {
       // No events and no lastGood yet — short TTL so the CDN retries soon.
       _cache.data = responseData;
       _cache.timestamp = now;
-      res.setHeader('Cache-Control', forceRefresh ? 'no-store' : 's-maxage=300, stale-while-revalidate=60');
+      res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=60');
       return res.status(200).json(responseData);
     }
 
-    if (forceRefresh) {
-      res.setHeader('Cache-Control', 'no-store');
-    } else {
-      res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800');
-    }
+    res.setHeader('Cache-Control', CDN_CACHE);
     return res.status(200).json(_cache.data);
 
   } catch (err) {
     if (_cache.lastGood) {
-      res.setHeader('Cache-Control', 's-maxage=21600, stale-while-revalidate=86400, stale-if-error=604800');
+      res.setHeader('Cache-Control', CDN_CACHE);
       return res.status(200).json(_cache.lastGood);
     }
     return res.status(500).json({ error: err.message });
