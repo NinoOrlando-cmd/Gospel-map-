@@ -37,10 +37,14 @@ No build step, no tests, no linter. Edit → push to `main` → live in ~60 seco
 | `api/searchapi.js` | Google Events scraper — 4 MA zones | `SEARCHAPI_KEY` |
 | `api/create-donation.js` | Stripe Checkout session (POST) | `STRIPE_SECRET_KEY` |
 | `api/config.js` | Browser-safe settings for the frontend (CARTO tile key) | `CARTO_API_KEY` |
+| `api/_venues.js` | Helper, not an endpoint: MA venue capacity table + crowd estimate | — |
+| `api/_dates.js` | Helper, not an endpoint: date formatting, adds the year to Google dates | — |
+
+Files in `api/` starting with `_` are shared helpers; Vercel does not expose them as URLs.
 
 All API keys are in Vercel environment variables — never hardcode them. `api/config.js` may only return values that are public by design (the CARTO key appears in every tile URL); never return Stripe, SerpApi, SearchApi or Ticketmaster keys from it.
 
-**Quota protection:** each event function keeps an in-memory cache plus a `CDN_CACHE` header, and serves `lastGood` data on failure. SerpApi and SearchApi cache for 24 h (one refresh a day ≈ 120 SerpApi searches/month vs 250 free); Ticketmaster for 6 h. There is deliberately no public force-refresh parameter — don't add one.
+**Quota protection:** each event function keeps an in-memory cache plus a `CDN_CACHE` header, and serves `lastGood` data on failure. SerpApi and SearchApi cache for 24 h (one refresh a day ≈ 120 SerpApi searches/month vs 250 free); Ticketmaster for 6 h (each refresh is up to 5 Ticketmaster calls — free tier allows 5,000/day). There is deliberately no public force-refresh parameter — don't add one.
 
 **4 MA Zone Strategy** — each Google Events API covers Massachusetts via 4 zone queries:
 - **Boston Core** — Boston, Cambridge, Somerville, East Boston
@@ -50,7 +54,7 @@ All API keys are in Vercel environment variables — never hardcode them. `api/c
 
 **`serpapi.js` vs `searchapi.js`** — nearly identical zone strategy, but differ in response shape: SerpAPI returns `data.events_results`; SearchAPI returns `data.events`. SearchAPI also appends `", Massachusetts, USA"` to the Nominatim geocode query. They are kept as separate fallbacks, not alternatives.
 
-**Ticketmaster** — returns events pre-geocoded (lat/lng from venue). Events with null coordinates are filtered out (`.filter(ev => ev.lat && ev.lng)`). Google Events APIs return `null` coordinates and rely on Nominatim geocoding.
+**Ticketmaster** — fetches the next 30 days in pages of 200, up to 5 pages (Ticketmaster's 1,000-result limit), one page at a time 250 ms apart (5 requests/second limit). Returns events pre-geocoded (lat/lng from venue). Events with null coordinates and parking/add-on listings are filtered out. Same name + venue + day (matinee and evening shows, hourly tours) is collapsed into one event whose `time` lists the showtimes. Google Events APIs return `null` coordinates and rely on Nominatim geocoding.
 
 **Geocoding** — both Google Events APIs call Nominatim sequentially (Nominatim rate-limits parallel requests). Zone center coordinates are used as fallback with a small random offset to prevent pin stacking.
 
@@ -62,13 +66,19 @@ All API keys are in Vercel environment variables — never hardcode them. `api/c
 2. If cached events exist, render them immediately (stale-while-revalidate); spinner stays up during background refresh
 3. If no cache, show `showSkeletonList()` (5 animated placeholder cards) while fetching
 4. Frontend calls all 3 endpoints in parallel via `Promise.allSettled`
-5. Results are merged and deduplicated by `(ev.name || '').toLowerCase().trim()`
+5. Results are merged and deduplicated by name + date (`name.toLowerCase().trim() + '|' + date`); Ticketmaster is first, so its copy wins
 6. Fresh results are saved to localStorage via `saveEventsCache()`; `renderAll()` replaces the stale view
 7. If all APIs return nothing AND no cache exists, `showNoDataState()` renders an error message
 
-**Event schema:** `{ id, name, category, date, time, location, lat, lng, crowd, capacity, description, source, url }`
+**Event schema:** `{ id, name, category, date, dateISO, time, location, lat, lng, crowd, capacity, crowdBasis, description, source, url }`
+- `date`: display string `"Dec 18, 2026"` (Google dates get their year from `isoFromMonthDay`); `dateISO`: `"2026-12-18"` or `null` — use it for sorting/filtering (`eventDay()` in `index.html`)
 - `category`: `festival` | `sports` | `concert` | `community` | `market`
-- `crowd`: integer estimated attendance — drives pin size, color, and sort order
+- `crowd`: integer estimated attendance — drives pin size, color, and sort order. Shown as `~6K`.
+  - Venue in `api/_venues.js`: capacity × fill rate by category (sports 0.8, concert 0.85, community 0.75, festival 0.7, market 0.6), rounded to 2 significant figures
+  - Unknown Ticketmaster venue: small fixed guess by category (most are clubs and bars)
+  - Unknown Google venue: keyword guess from the title
+  - Ticketmaster's `venue.upcomingEvents._total` is a count of upcoming events, **not** capacity — never use it as a crowd size
+- `capacity`: venue capacity from the table, or `null`; `crowdBasis`: one line shown in the popup saying where `crowd` came from
 - Crowd color scale: green < 3K → blue < 10K → gold < 30K → orange < 100K → red ≥ 100K
 
 ## Frontend JS Structure (`index.html`)
