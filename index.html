@@ -593,8 +593,9 @@ const APP_URL = 'https://gospelmap.org';
 // Any other host (e.g. an old GitHub Pages copy) falls back to the production API.
 const API_BASE = /(^|\.)gospelmap\.org$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)
   ? '' : 'https://gospel-map.vercel.app';
-const CACHE_KEY = 'gospelmap_events_cache';
-const CACHE_TIME_KEY = 'gospelmap_cache_time';
+// v2: crowd numbers now come from venue sizes; the version bump drops old cached guesses.
+const CACHE_KEY = 'gospelmap_events_cache_v2';
+const CACHE_TIME_KEY = 'gospelmap_cache_time_v2';
 const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 
 function saveEventsCache(events) {
@@ -646,6 +647,21 @@ function formatCrowd(n) {
   if (n >= 1000000) return (n/1000000).toFixed(1)+'M';
   if (n >= 1000) return (n/1000).toFixed(0)+'K';
   return n.toLocaleString();
+}
+
+// Estimates are shown with "~" so nobody reads them as ticket counts.
+function approxCrowd(n) {
+  return '~' + formatCrowd(n);
+}
+
+// Calendar day of an event as a local Date (midnight), or null if unknown.
+// Uses dateISO ("2026-12-18") when the API sends it; older data only has "Dec 18, 2026".
+function eventDay(ev) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ev.dateISO || '');
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  if (!ev.date || ev.date === 'TBD') return null;
+  var d = new Date(ev.date);
+  return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 function makeIcon(crowd) {
@@ -702,8 +718,9 @@ function showSkeletonList() {
 function buildPopup(ev) {
   return '<div class="popup-inner">' +
     '<div class="popup-name">'+ev.name+'</div>' +
-    '<div class="popup-crowd">'+formatCrowd(ev.crowd)+'</div>' +
-    '<div class="popup-crowd-label">projected attendees</div>' +
+    '<div class="popup-crowd">'+approxCrowd(ev.crowd)+'</div>' +
+    '<div class="popup-crowd-label">estimated crowd</div>' +
+    (ev.crowdBasis ? '<div class="popup-row" style="color:#888;font-size:10px;">'+ev.crowdBasis+'</div>' : '') +
     '<div class="popup-row" style="margin-top:8px">📅 '+ev.date+' · '+ev.time+'</div>' +
     '<div class="popup-row">📍 '+ev.location+'</div>' +
     '<div class="popup-row" style="margin-top:6px;font-size:10px;line-height:1.4;">'+ev.description+'</div>' +
@@ -736,7 +753,9 @@ function loadEvents() {
     results.forEach(function(result) {
       if (result.status === 'fulfilled' && result.value.events) {
         result.value.events.forEach(function(ev) {
-          var key = (ev.name || '').toLowerCase().trim();
+          // Same name on the same day = same event listed by two sources.
+          // Ticketmaster is fetched first, so its version (with real venue data) wins.
+          var key = (ev.name || '').toLowerCase().trim() + '|' + (ev.date || '');
           if (seen[key]) return;
           seen[key] = true;
           combined.push(ev);
@@ -784,7 +803,7 @@ function renderAll() {
       '<div class="crowd-bar" style="width:'+barPct+'%;background:'+crowdColor(ev.crowd)+'"></div>' +
       '<div class="card-top">' +
         '<div class="event-name">'+ev.name+'</div>' +
-        '<div class="crowd-badge"><div class="crowd-number">'+formatCrowd(ev.crowd)+'</div><div class="crowd-label">people</div></div>' +
+        '<div class="crowd-badge"><div class="crowd-number">'+approxCrowd(ev.crowd)+'</div><div class="crowd-label">people</div></div>' +
       '</div>' +
       '<div class="card-meta">' +
         '<div class="meta-row">📅 '+ev.date+' · '+ev.time+'</div>' +
@@ -848,9 +867,8 @@ function getFiltered() {
     var fri = new Date(now); fri.setDate(now.getDate() + daysToFri); fri.setHours(0,0,0,0);
     var sun = new Date(now); sun.setDate(now.getDate() + daysToSun); sun.setHours(23,59,59,999);
     filtered = filtered.filter(function(e) {
-      if (!e.date || e.date === 'TBD') return false;
-      var d = new Date(e.date);
-      return d >= fri && d <= sun;
+      var d = eventDay(e);
+      return d && d >= fri && d <= sun;
     });
   }
 
@@ -862,9 +880,10 @@ function getFiltered() {
 
   if (activeSort === 'date') {
     filtered = filtered.slice().sort(function(a, b) {
-      var da = a.date === 'TBD' ? Infinity : new Date(a.date);
-      var db = b.date === 'TBD' ? Infinity : new Date(b.date);
-      return da - db;
+      var da = eventDay(a), db = eventDay(b);
+      da = da ? da.getTime() : Infinity;
+      db = db ? db.getTime() : Infinity;
+      return da === db ? 0 : (da < db ? -1 : 1);
     });
   } else {
     filtered = filtered.slice().sort(function(a, b){ return b.crowd - a.crowd; });
