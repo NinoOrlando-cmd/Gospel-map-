@@ -1,3 +1,6 @@
+import { estimateFromVenue } from './_venues.js';
+import { formatISODate, isoFromMonthDay, timeFromWhen } from './_dates.js';
+
 // Module-level in-memory cache. Survives across warm invocations of the same
 // serverless function instance. CDN s-maxage is the primary quota guard;
 // this is the secondary guard for CDN misses and the lastGood fallback store.
@@ -60,7 +63,9 @@ export default async function handler(req, res) {
         var events = data.events || [];
 
         events.forEach(function(ev) {
-          var key = (ev.title || '').toLowerCase().trim();
+          var dateISO = ev.date ? isoFromMonthDay(ev.date.start_date || ev.date.when) : null;
+          // Same title on different days = different events; same title and day = duplicate.
+          var key = (ev.title || '').toLowerCase().trim() + '|' + (dateISO || '');
           if (seen[key]) return;
           seen[key] = true;
 
@@ -71,24 +76,25 @@ export default async function handler(req, res) {
             address = ev.address;
           }
 
-          var dateStr = 'TBD';
-          var timeStr = 'TBD';
-          if (ev.date) {
-            dateStr = ev.date.start_date || ev.date.when || 'TBD';
-            timeStr = ev.date.when || 'TBD';
-          }
+
+          var category = guessCategory(ev.title || '');
+          // Google usually names the venue in ev.venue.name or the first address line.
+          var venueName = (ev.venue && ev.venue.name) || (Array.isArray(ev.address) ? ev.address[0] : '');
+          var est = estimateFromVenue(venueName, category) || guessCrowd(ev.title || '', ev.description || '');
 
           allEvents.push({
             id: 'sapi_' + Math.random().toString(36).substr(2, 9),
             name: ev.title || 'Unnamed Event',
-            category: guessCategory(ev.title || ''),
-            date: dateStr,
-            time: timeStr,
+            category: category,
+            date: dateISO ? formatISODate(dateISO) : 'TBD',
+            dateISO: dateISO,
+            time: ev.date ? timeFromWhen(ev.date.when) : 'TBD',
             location: address || zone.name,
             lat: null,
             lng: null,
-            crowd: guessCrowd(ev.title || '', ev.description || ''),
-            capacity: null,
+            crowd: est.crowd,
+            capacity: est.capacity,
+            crowdBasis: est.crowdBasis,
             description: ev.description ? ev.description.slice(0, 150) : '',
             source: 'Google Events',
             url: ev.link || '',
@@ -200,10 +206,13 @@ function guessCategory(title) {
 }
 
 function guessCrowd(title, description) {
-  var t = (title + ' ' + description).toLowerCase();
-  if (t.includes('marathon') || t.includes('parade')) return 50000;
-  if (t.includes('festival') || t.includes('fair') || t.includes('expo')) return 10000;
-  if (t.includes('concert') || t.includes('game') || t.includes('match')) return 5000;
-  if (t.includes('market') || t.includes('5k') || t.includes('run')) return 3000;
-  return 1000;
+  // Used only when the venue isn't in api/_venues.js. Keyword-based and rough,
+  // so the card says so.
+  var t = (title + ' ' + (description || '')).toLowerCase();
+  var crowd = 300;
+  if (t.includes('marathon') || t.includes('parade')) crowd = 10000;
+  else if (t.includes('festival') || t.includes('fair') || t.includes('expo')) crowd = 3000;
+  else if (t.includes('concert') || t.includes('game') || t.includes('match')) crowd = 1000;
+  else if (t.includes('market') || t.includes('5k') || t.includes('run')) crowd = 800;
+  return { crowd: crowd, capacity: null, crowdBasis: 'Rough guess from the event title' };
 }
