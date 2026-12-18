@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="GospelMap">
-<link rel="apple-touch-icon" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -572,7 +572,7 @@ flex-shrink: 0;
     <div class="modal-cross">✝</div>
     <h2>Share GospelMap</h2>
     <p>Help other preachers and ministries find this tool.</p>
-    <div class="share-url-box" id="shareUrlBox">ninoorlando-cmd.github.io/Gospel-map-</div>
+    <div class="share-url-box" id="shareUrlBox">gospelmap.org</div>
     <button class="copy-btn" onclick="copyLink()">📋 Copy Link</button>
     <div class="share-socials">
       <button class="social-btn" onclick="shareToWhatsApp()">💬 WhatsApp</button>
@@ -583,10 +583,16 @@ flex-shrink: 0;
 </div>
 
 <script>
+// Old GitHub Pages copy: send visitors to the live site.
+if (/\.github\.io$/.test(location.hostname)) location.replace('https://gospelmap.org' + location.search);
+
 let map, markers = [], activeFilter = 'all', allEvents = [], loadingLive = false;
 let selectedDonation = 10;
-const APP_URL = 'https://ninoorlando-cmd.github.io/Gospel-map-';
-const API_URL = 'https://gospel-map.vercel.app/api/events';
+const APP_URL = 'https://gospelmap.org';
+// Same-origin /api/ when the page is served by Vercel (gospelmap.org, *.vercel.app, vercel dev).
+// Any other host (e.g. an old GitHub Pages copy) falls back to the production API.
+const API_BASE = /(^|\.)gospelmap\.org$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)
+  ? '' : 'https://gospel-map.vercel.app';
 const CACHE_KEY = 'gospelmap_events_cache';
 const CACHE_TIME_KEY = 'gospelmap_cache_time';
 const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -655,9 +661,25 @@ function makeIcon(crowd) {
 
 function initMap() {
   map = L.map('map', { zoomControl: false }).setView([42.3601, -71.0589], 12);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '© CartoDB', maxZoom: 19 }).addTo(map);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
+  addBaseTiles();
   loadEvents();
+}
+
+// CARTO basemap tiles need a free API key (since Sept 2026). The key lives in the
+// CARTO_API_KEY Vercel env var and reaches the browser through /api/config.
+function addBaseTiles() {
+  function addLayer(key) {
+    var url = 'https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png' + (key ? '?key=' + encodeURIComponent(key) : '');
+    L.tileLayer(url, {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>',
+      maxZoom: 19
+    }).addTo(map);
+  }
+  fetch(API_BASE + '/api/config')
+    .then(function(r){ return r.json(); })
+    .then(function(cfg){ addLayer(cfg && cfg.cartoKey); })
+    .catch(function(){ addLayer(''); });
 }
 
 function showSkeletonList() {
@@ -704,9 +726,9 @@ function loadEvents() {
   }
 
   Promise.allSettled([
-    fetch('https://gospel-map.vercel.app/api/ticketmaster').then(function(r){ return r.json(); }),
-    fetch('https://gospel-map.vercel.app/api/serpapi').then(function(r){ return r.json(); }),
-    fetch('https://gospel-map.vercel.app/api/searchapi').then(function(r){ return r.json(); })
+    fetch(API_BASE + '/api/ticketmaster').then(function(r){ return r.json(); }),
+    fetch(API_BASE + '/api/serpapi').then(function(r){ return r.json(); }),
+    fetch(API_BASE + '/api/searchapi').then(function(r){ return r.json(); })
   ]).then(function(results) {
     var combined = [];
     var seen = {};
@@ -958,7 +980,7 @@ async function goToDonate() {
   btn.textContent = 'Starting secure checkout…';
 
   try {
-    var res = await fetch('https://gospel-map.vercel.app/api/create-donation', {
+    var res = await fetch(API_BASE + '/api/create-donation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amount: amount })

@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 GospelMap is a ministry tool for street evangelists to find high-attendance events across Massachusetts — and eventually the entire US and world.
 
 **Creator:** Sora (@ninoorlando744 on TikTok)
-**Live URL:** https://gospel-map.vercel.app
+**Live URL:** https://gospelmap.org (also served at https://gospel-map.vercel.app)
 **GitHub:** https://github.com/NinoOrlando-cmd/Gospel-map-
 
 ## Architecture
@@ -15,7 +15,7 @@ GospelMap is a ministry tool for street evangelists to find high-attendance even
 - **Frontend:** Single file `index.html` — all CSS, HTML, and JS in one file. No build step, no bundler.
 - **Backend:** Vercel serverless functions in `api/`
 - **Hosting:** Vercel — auto-deploys on every GitHub push to `main`
-- **Map:** Leaflet.js with CartoDB dark tiles
+- **Map:** Leaflet.js with CARTO `dark_all` raster tiles (needs `CARTO_API_KEY`, see below)
 - **PWA:** `manifest.json` + `service-worker.js`
 
 ## Development
@@ -35,8 +35,12 @@ No build step, no tests, no linter. Edit → push to `main` → live in ~60 seco
 | `api/ticketmaster.js` | Sports, concerts, major venues in MA | `TICKETMASTER_API_KEY` |
 | `api/serpapi.js` | Google Events scraper — 4 MA zones | `SERPAPI_KEY` |
 | `api/searchapi.js` | Google Events scraper — 4 MA zones | `SEARCHAPI_KEY` |
+| `api/create-donation.js` | Stripe Checkout session (POST) | `STRIPE_SECRET_KEY` |
+| `api/config.js` | Browser-safe settings for the frontend (CARTO tile key) | `CARTO_API_KEY` |
 
-All API keys are in Vercel environment variables — never hardcode them. All handlers set `Cache-Control: s-maxage=3600`.
+All API keys are in Vercel environment variables — never hardcode them. `api/config.js` may only return values that are public by design (the CARTO key appears in every tile URL); never return Stripe, SerpApi, SearchApi or Ticketmaster keys from it.
+
+**Quota protection:** each event function keeps an in-memory cache plus a `CDN_CACHE` header, and serves `lastGood` data on failure. SerpApi and SearchApi cache for 24 h (one refresh a day ≈ 120 SerpApi searches/month vs 250 free); Ticketmaster for 6 h. There is deliberately no public force-refresh parameter — don't add one.
 
 **4 MA Zone Strategy** — each Google Events API covers Massachusetts via 4 zone queries:
 - **Boston Core** — Boston, Cambridge, Somerville, East Boston
@@ -94,19 +98,13 @@ CSS design tokens are in `:root` — `--gold`, `--dark`, `--surface`, `--surface
 
 ## Known Issues & Watch-outs
 
-### Hardcoded Production URLs in Frontend
+### API Base and Share URL
 
-The fetch calls in `index.html` are hardcoded to `https://gospel-map.vercel.app/api/...` — not relative paths. Running `vercel dev` locally will still call the **production** API, not your local functions. To test local API changes, temporarily change those URLs to `http://localhost:3000/api/...`.
-
-Two stale constants in `index.html`:
-- `APP_URL` points to the old GitHub Pages URL (`ninoorlando-cmd.github.io/Gospel-map-`), not the live Vercel URL. Update when fixing share/copy features.
-- `API_URL` is defined but never used — actual fetches use inline hardcoded strings (`https://gospel-map.vercel.app/api/...`).
+All fetches use `API_BASE + '/api/...'`. `API_BASE` is `''` (same origin) on gospelmap.org, `*.vercel.app` and `vercel dev`, and `https://gospel-map.vercel.app` on any other host. `APP_URL` (used by Share) is `https://gospelmap.org`. Visitors to the retired `ninoorlando-cmd.github.io` copy are redirected to gospelmap.org.
 
 ### Service Worker Cache
 
-`service-worker.js` uses cache name `gospelmap-v1`. When deploying breaking changes to `index.html` or static assets, bump the version (e.g. `gospelmap-v2`) so returning users get the updated app shell.
-
-Service worker strategy: network-first for `gospel-map.vercel.app` API calls; cache-first for same-origin assets; network-with-cache-fallback for external resources (Leaflet, fonts), but map tiles (`cartocdn`) are never cached.
+`service-worker.js` uses cache name `gospelmap-v2`. Strategy: page loads are network-first (cached page only when offline), so `index.html` changes reach installed apps without a bump; `/api/` calls are network-only; non-GET requests are not intercepted; other same-origin assets (icons, manifest) are cache-first — **bump `CACHE_NAME` when those change**; external resources (Leaflet, fonts) are network-with-cache-fallback; map tiles (`cartocdn`) are never cached.
 
 ### File Corruption (Critical)
 
@@ -126,10 +124,10 @@ Vercel is case-sensitive. API files must be lowercase:
 
 ## Tech Stack
 
-- **Frontend:** Vanilla JS, Leaflet.js, CartoDB dark map tiles
+- **Frontend:** Vanilla JS, Leaflet.js, CARTO dark map tiles
 - **Backend:** Node.js serverless functions on Vercel
 - **APIs:** Ticketmaster, SerpApi, SearchApi (Google Events), Nominatim (geocoding)
-- **Payments:** Stripe (donation button — live key in `STRIPE_LINK` constant)
+- **Payments:** Stripe Checkout via `api/create-donation.js` (`STRIPE_SECRET_KEY` env var)
 - **Database (planned):** Supabase (free tier)
 - **Auth (planned):** Supabase Auth with Google OAuth
 

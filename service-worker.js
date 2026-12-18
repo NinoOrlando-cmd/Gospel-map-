@@ -1,5 +1,7 @@
-const CACHE_NAME = 'gospelmap-v1';
-const APP_SHELL = ['/', '/index.html'];
+// Bump CACHE_NAME whenever static assets (icons, manifest) change.
+// index.html no longer needs a bump: pages are fetched network-first.
+const CACHE_NAME = 'gospelmap-v2';
+const APP_SHELL = ['/', '/index.html', '/manifest.json', '/icons/icon.svg'];
 
 self.addEventListener('install', function(e) {
   e.waitUntil(caches.open(CACHE_NAME).then(function(cache) {
@@ -21,10 +23,13 @@ self.addEventListener('activate', function(e) {
 });
 
 self.addEventListener('fetch', function(e) {
+  // Only GET requests are handled; POSTs (e.g. /api/create-donation) go straight to the network.
+  if (e.request.method !== 'GET') return;
+
   var url = new URL(e.request.url);
 
-  // Network-first for all API calls — always want fresh event data
-  if (url.hostname === 'gospel-map.vercel.app') {
+  // API calls (same-origin /api/ or the production host): network only, never cached here.
+  if (url.pathname.indexOf('/api/') === 0) {
     e.respondWith(
       fetch(e.request).catch(function() {
         return new Response(JSON.stringify({ events: [] }), {
@@ -35,13 +40,34 @@ self.addEventListener('fetch', function(e) {
     return;
   }
 
-  // Cache-first for same-origin assets (HTML, icons, manifest)
+  // Page loads: network-first so every deploy reaches installed apps right away;
+  // fall back to the cached page when offline.
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request).then(function(res) {
+        if (res.ok) {
+          var clone = res.clone();
+          caches.open(CACHE_NAME).then(function(cache) { cache.put('/index.html', clone); });
+        }
+        return res;
+      }).catch(function() {
+        return caches.match('/index.html').then(function(cached) {
+          return cached || caches.match('/');
+        });
+      })
+    );
+    return;
+  }
+
+  // Cache-first for other same-origin assets (icons, manifest)
   if (url.origin === self.location.origin) {
     e.respondWith(
       caches.match(e.request).then(function(cached) {
         return cached || fetch(e.request).then(function(res) {
-          var clone = res.clone();
-          caches.open(CACHE_NAME).then(function(cache) { cache.put(e.request, clone); });
+          if (res.ok) {
+            var clone = res.clone();
+            caches.open(CACHE_NAME).then(function(cache) { cache.put(e.request, clone); });
+          }
           return res;
         });
       })
@@ -49,11 +75,11 @@ self.addEventListener('fetch', function(e) {
     return;
   }
 
-  // External resources (Leaflet, fonts, map tiles): network with cache fallback
+  // External resources (Leaflet, fonts): network with cache fallback.
+  // Map tiles (cartocdn) are never cached: too many, and their URLs carry the API key.
   e.respondWith(
     fetch(e.request).then(function(res) {
-      // Cache Leaflet and fonts but not map tiles (too many)
-      if (res.ok && !url.hostname.includes('cartocdn')) {
+      if (res.ok && url.hostname.indexOf('cartocdn') === -1) {
         var clone = res.clone();
         caches.open(CACHE_NAME).then(function(cache) { cache.put(e.request, clone); });
       }
