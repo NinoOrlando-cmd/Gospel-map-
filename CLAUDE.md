@@ -97,9 +97,10 @@ Key globals:
 - `loadingLive` — boolean; true while the background API fetch is in flight; keeps the spinner visible even when cached events are already displayed
 
 Key functions:
-- `loadEvents()` — checks localStorage cache, shows stale events or skeleton, fetches all 3 APIs in parallel, saves and re-renders fresh results
+- `loadEvents()` — checks localStorage cache, shows stale events or skeleton, fetches `/api/events` (falls back to `/api/ticketmaster`), saves and re-renders fresh results
 - `showSkeletonList()` — renders 5 animated placeholder cards while waiting for first fetch
-- `showNoDataState()` — renders an error message when APIs return nothing and no cache exists
+- `showNoDataState()` — renders an error message when APIs return nothing and no cache exists (also on the map)
+- `setMapStatus(text, spinning)` — floating message at the top of the map (`#mapStatus`): "Loading events…", "Updating events…", or the error; `null` hides it
 - `renderAll()` — clears markers and list, re-renders filtered+sorted events
 - `getFiltered()` — applies `activeFilter` and `activeSort` to `allEvents`
 - `filterEvents(type, el)` / `sortEvents(type, el)` — update state and call `renderAll()`

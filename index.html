@@ -458,6 +458,26 @@ border-bottom: 1px solid #2a2a2a;
 flex-shrink: 0;
 }
 
+.map-status {
+position: absolute;
+top: 14px;
+left: 50%;
+transform: translateX(-50%);
+z-index: 1000; /* above Leaflet's tiles and markers */
+display: none;
+align-items: center;
+gap: 8px;
+padding: 8px 14px;
+background: rgba(20, 20, 20, 0.92);
+border: 1px solid #333;
+border-radius: 20px;
+font-size: 12px;
+color: var(--text);
+box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+pointer-events: none;
+white-space: nowrap;
+}
+
 .loading-spinner {
 width: 12px;
 height: 12px;
@@ -525,7 +545,7 @@ flex-shrink: 0;
       <div class="stat"><span class="stat-num" id="totalPeople">0</span><span class="stat-label">projected attendees</span></div>
     </div>
   </div>
-  <div id="map"></div>
+  <div id="map"><div class="map-status" id="mapStatus" role="status" aria-live="polite"></div></div>
 </div>
 
 <div class="mobile-tabs">
@@ -617,8 +637,19 @@ function loadEventsCache() {
   } catch (e) { return null; }
 }
 
+// Small message floating at the top of the map, so an empty map reads as
+// "loading" or "no data", not "broken". Pass null to hide it.
+function setMapStatus(text, spinning) {
+  var el = document.getElementById('mapStatus');
+  if (!el) return;
+  if (!text) { el.style.display = 'none'; return; }
+  el.innerHTML = (spinning ? '<div class="loading-spinner"></div>' : '') + '<span>' + text + '</span>';
+  el.style.display = 'flex';
+}
+
 function showNoDataState() {
   document.getElementById('loadingIndicator').style.display = 'none';
+  setMapStatus('Couldn\'t load events. Check your connection and refresh.', false);
   document.getElementById('eventList').innerHTML =
     '<div style="text-align:center;padding:40px;color:#888;">' +
     '<div style="font-size:28px;margin-bottom:12px;">✝</div>' +
@@ -769,8 +800,10 @@ function loadEvents() {
     allEvents = cached;
     renderAll();
     document.getElementById('loadingIndicator').style.display = 'flex';
+    setMapStatus('Updating events…', true);
   } else {
     showSkeletonList();
+    setMapStatus('Loading events…', true);
   }
 
   // One file for everything: the daily snapshot (api/events.js). Visitors never
@@ -790,6 +823,7 @@ function loadEvents() {
     .catch(ticketmasterOnly)
     .then(function(combined) {
       loadingLive = false;
+      setMapStatus(null);
 
       if (combined.length > 0) {
         saveEventsCache(combined);
