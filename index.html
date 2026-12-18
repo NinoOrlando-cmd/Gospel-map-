@@ -101,6 +101,18 @@ font-size: 12px;
 cursor: pointer;
 }
 
+.learn-link {
+background: var(--surface2);
+border: 1px solid rgba(201, 168, 76, 0.4);
+color: var(--gold-light);
+padding: 6px 12px;
+border-radius: 8px;
+font-size: 12px;
+text-decoration: none;
+white-space: nowrap;
+}
+.learn-link:hover { background: rgba(201, 168, 76, 0.1); }
+
 .donate-btn {
 background: linear-gradient(135deg, var(--gold), var(--gold-light));
 color: #0D0D0D;
@@ -391,6 +403,7 @@ header {
 }
 .header-center { padding-right: 4px; }
 .locate-btn { font-size: 11px; padding: 5px 10px; }
+.learn-link { display: none; } /* on phones, Learn is in the bottom tab bar */
 .city-selector { padding: 4px 4px; font-size: 10px; max-width: 90px; }
 
 .main {
@@ -508,6 +521,7 @@ flex-shrink: 0;
       <option value="worcester">Worcester, MA</option>
       <option value="springfield">Springfield, MA</option>
     </select>
+    <a class="learn-link" href="/learn">📖 Learn</a>
   </div>
   <button class="donate-btn" onclick="openDonation()">❤️ Support</button>
 </header>
@@ -555,6 +569,9 @@ flex-shrink: 0;
   <button class="tab-btn active" id="tab-map" onclick="switchTab('map')">
     <span class="tab-icon">🗺️</span>Map
   </button>
+  <a class="tab-btn" href="/learn" style="text-decoration:none">
+    <span class="tab-icon">📖</span>Learn
+  </a>
   <button class="tab-btn" onclick="shareApp()">
     <span class="tab-icon">🔗</span>Share
   </button>

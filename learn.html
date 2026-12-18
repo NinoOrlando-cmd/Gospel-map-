@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Learn · GospelMap</title>
+<meta name="description" content="Teaching on evangelism from Derek Prince, for street evangelists.">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#C9A84C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #C9A84C;
+    --gold-light: #F0D080;
+    --dark: #0D0D0D;
+    --surface: #141414;
+    --surface2: #1E1E1E;
+    --text: #F2EDE4;
+    --text-muted: #888;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--surface); }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid #2a2a2a;
+    padding: env(safe-area-inset-top) 16px 0;
+    height: calc(60px + env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; color: var(--gold); text-decoration: none; }
+  .logo-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--dark); display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+  }
+  .logo-name { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 20px; }
+  .back-btn {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--dark); text-decoration: none; font-weight: 700; font-size: 13px;
+    padding: 7px 14px; border-radius: 8px; white-space: nowrap;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 28px 16px calc(40px + env(safe-area-inset-bottom));
+  }
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(26px, 5vw, 38px);
+    margin: 0 0 8px;
+  }
+  .intro { color: var(--text-muted); font-size: 15px; line-height: 1.6; margin: 0 0 24px; max-width: 640px; }
+  .player {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--surface2);
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .coming-soon {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 24px; text-align: center;
+  }
+  .coming-soon .icon { font-size: 36px; }
+  .coming-soon p { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.5; max-width: 420px; }
+  .link-btn {
+    display: inline-block; margin-top: 4px;
+    border: 1px solid rgba(201, 168, 76, 0.5); color: var(--gold-light);
+    text-decoration: none; font-size: 13px; padding: 8px 14px; border-radius: 8px;
+  }
+  .link-btn:hover { background: rgba(201, 168, 76, 0.1); }
+  .below-player { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .credit { color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+  .credit a { color: var(--gold-light); }
+  .verse {
+    margin-top: 40px; padding-top: 20px; border-top: 1px solid #2a2a2a;
+    color: var(--text-muted); font-style: italic; font-size: 14px; text-align: center;
+  }
+  @media (max-width: 600px) {
+    .logo-name { font-size: 17px; }
+    .back-btn { font-size: 12px; padding: 6px 11px; }
+    main { padding-top: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="/">
+    <div class="logo-icon">✝</div>
+    <span class="logo-name">GospelMap</span>
+  </a>
+  <a class="back-btn" href="/">🗺️ Back to the map</a>
+</header>
+
+<main>
+  <h1>Learn to share the Gospel</h1>
+  <p class="intro">
+    Teaching on evangelism from Derek Prince. Watch before you head out, or
+    come back between events.
+  </p>
+
+  <div class="player" id="player"></div>
+
+  <div class="below-player">
+    <div class="credit">
+      Videos play from the official
+      <a href="https://www.youtube.com/@DerekPrinceMinistries" target="_blank" rel="noopener">Derek Prince Ministries</a>
+      YouTube channel. Every view supports their ministry.
+    </div>
+    <a class="link-btn" id="youtubeLink" href="https://www.youtube.com/@DerekPrinceMinistries" target="_blank" rel="noopener" style="display:none">Open on YouTube ↗</a>
+  </div>
+
+  <p class="verse">"Go into all the world and preach the Gospel to every creature." Mark 16:15</p>
+</main>
+
+<script>
+// ─── The teaching playlist ──────────────────────────────────────────────
+// Paste the YouTube playlist link (or just its ID) between the quotes, e.g.
+//   'https://www.youtube.com/playlist?list=PLxxxxxxxxxxxxxxxx'
+// The playlist must be Public or Unlisted. Add or remove videos on YouTube;
+// the page picks up the changes with no code change.
+// Only use videos from the verified @DerekPrinceMinistries channel.
+var PLAYLIST = '';
+// ────────────────────────────────────────────────────────────────────────
+
+function playlistId(value) {
+  var v = (value || '').trim();
+  var m = /[?&]list=([A-Za-z0-9_-]+)/.exec(v);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{10,}$/.test(v) ? v : '';
+}
+
+(function showPlayer() {
+  var id = playlistId(PLAYLIST);
+  var player = document.getElementById('player');
+
+  if (!id) {
+    player.innerHTML =
+      '<div class="coming-soon">' +
+        '<div class="icon">📖</div>' +
+        '<p>The GospelMap teaching playlist is coming soon. Until then, browse Derek Prince\'s teaching on the official channel.</p>' +
+        '<a class="link-btn" href="https://www.youtube.com/@DerekPrinceMinistries" target="_blank" rel="noopener">Derek Prince Ministries on YouTube ↗</a>' +
+      '</div>';
+    return;
+  }
+
+  // youtube-nocookie.com: YouTube's privacy-enhanced player (no tracking
+  // cookies until someone presses play). Views still count for the channel.
+  var iframe = document.createElement('iframe');
+  iframe.src = 'https://www.youtube-nocookie.com/embed/videoseries?list=' + encodeURIComponent(id) + '&rel=0';
+  iframe.title = 'GospelMap teaching playlist';
+  iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  iframe.allowFullscreen = true;
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+  player.appendChild(iframe);
+
+  var link = document.getElementById('youtubeLink');
+  link.href = 'https://www.youtube.com/playlist?list=' + encodeURIComponent(id);
+  link.style.display = 'inline-block';
+})();
+</script>
+</body>
+</html>

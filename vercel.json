@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
   "schedules": {
     "daily-refresh": {
       "schedule": "0 5 * * *",
@@ -9,6 +10,8 @@
     }
   },
   "functions": {
-    "api/refresh.js": { "maxDuration": 60 }
+    "api/refresh.js": {
+      "maxDuration": 60
+    }
   }
 }
