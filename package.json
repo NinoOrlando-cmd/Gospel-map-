@@ -1,0 +1,8 @@
+{
+  "name": "gospel-map",
+  "private": true,
+  "description": "GospelMap: high-attendance events in Massachusetts for street evangelists",
+  "dependencies": {
+    "@vercel/blob": "^3.0.0"
+  }
+}
