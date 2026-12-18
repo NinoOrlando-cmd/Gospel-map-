@@ -773,40 +773,35 @@ function loadEvents() {
     showSkeletonList();
   }
 
-  Promise.allSettled([
-    fetch(API_BASE + '/api/ticketmaster').then(function(r){ return r.json(); }),
-    fetch(API_BASE + '/api/serpapi').then(function(r){ return r.json(); }),
-    fetch(API_BASE + '/api/searchapi').then(function(r){ return r.json(); })
-  ]).then(function(results) {
-    var combined = [];
-    var seen = {};
+  // One file for everything: the daily snapshot (api/events.js). Visitors never
+  // trigger paid searches. If the snapshot isn't there, fall back to Ticketmaster,
+  // which is free and cached.
+  function getJSON(path) {
+    return fetch(API_BASE + path).then(function(r) { return r.json(); });
+  }
+  function ticketmasterOnly() {
+    return getJSON('/api/ticketmaster')
+      .then(function(d) { return d.events || []; })
+      .catch(function() { return []; });
+  }
 
-    results.forEach(function(result) {
-      if (result.status === 'fulfilled' && result.value.events) {
-        result.value.events.forEach(function(ev) {
-          // Same name on the same day = same event listed by two sources.
-          // Ticketmaster is fetched first, so its version (with real venue data) wins.
-          var key = (ev.name || '').toLowerCase().trim() + '|' + (ev.date || '');
-          if (seen[key]) return;
-          seen[key] = true;
-          combined.push(ev);
-        });
+  getJSON('/api/events')
+    .then(function(d) { return (d.events && d.events.length) ? d.events : ticketmasterOnly(); })
+    .catch(ticketmasterOnly)
+    .then(function(combined) {
+      loadingLive = false;
+
+      if (combined.length > 0) {
+        saveEventsCache(combined);
+        allEvents = combined;
+        renderAll();
+      } else if (allEvents.length > 0) {
+        // API returned nothing new — keep showing cached events, just hide the indicator
+        document.getElementById('loadingIndicator').style.display = 'none';
+      } else {
+        showNoDataState();
       }
     });
-
-    loadingLive = false;
-
-    if (combined.length > 0) {
-      saveEventsCache(combined);
-      allEvents = combined;
-      renderAll();
-    } else if (allEvents.length > 0) {
-      // API returned nothing new — keep showing cached events, just hide the indicator
-      document.getElementById('loadingIndicator').style.display = 'none';
-    } else {
-      showNoDataState();
-    }
-  });
 }
 
 
