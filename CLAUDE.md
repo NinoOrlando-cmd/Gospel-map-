@@ -87,7 +87,8 @@ Key globals:
 - `map`, `markers[]` — Leaflet map instance and active marker array
 - `allEvents[]` — merged event list from all APIs
 - `activeFilter` — current category filter (`'all'` or a category string)
-- `activeSort` — `'crowd'` (default), `'date'`, `'weekend'` (filters to Fri–Sun), or `'free'` (filters by empty URL or "free" in description). Note: `weekend` and `free` are filters, not sorts — they still sort by crowd.
+- `origin` — `{ lat, lng, label }` set by Near Me or the City dropdown (`setOrigin()`), or `null`; distances on cards/popups are straight-line miles from it
+- `activeSort` — `'crowd'` (default), `'nearest'` (needs `origin`; picking it without one calls `locateMe()`), `'date'`, `'weekend'` (filters to Fri–Sun), or `'free'` (filters by empty URL or "free" in description). Note: `weekend` and `free` are filters, not sorts — they still sort by crowd.
 - `loadingLive` — boolean; true while the background API fetch is in flight; keeps the spinner visible even when cached events are already displayed
 
 Key functions:
@@ -100,8 +101,10 @@ Key functions:
 - `focusEvent(ev)` — pans map to event, opens popup, scrolls sidebar card into view
 - `makeIcon(crowd)` — returns a sized/colored Leaflet `DivIcon` based on crowd number
 - `initMap()` — initializes Leaflet with CartoDB dark tiles
-- `locateMe()` — geolocation button handler; falls back gracefully if denied
-- `changeCity(val)` — dropdown fallback for manual city selection
+- `locateMe()` — geolocation button handler; on success calls `setOrigin()` (switches to Nearest); if denied, the button says to pick a city
+- `setOrigin(lat, lng, label)` — sets `origin`, updates the sidebar label, switches sort to Nearest
+- `distanceMiles()` / `eventDistance(ev)` / `formatMiles()` — haversine distance helpers
+- `changeCity(val)` — dropdown fallback for manual city selection; also calls `setOrigin()` from the city center
 - `switchTab(tab)` — mobile tab toggle between list view and map view
 
 CSS design tokens are in `:root` — `--gold`, `--dark`, `--surface`, `--surface2`, `--surface3`, `--text`, `--text-muted`, `--green`.
