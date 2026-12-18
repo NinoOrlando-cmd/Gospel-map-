@@ -30,10 +30,11 @@ export function isoFromMonthDay(text, today) {
   return best.y + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
 }
 
-// Google's "when" looks like "Thu, Dec 18, 7 – 10 PM". Drop the day and date,
-// which the card already shows, and keep "7 – 10 PM".
+// Google's "when" looks like "Thu, Dec 18, 7 – 10 PM" or, without the
+// weekday, "Dec 24, 12:45 PM". Drop the weekday and date, which the card
+// already shows, and keep "7 – 10 PM" / "12:45 PM".
 export function timeFromWhen(when) {
   if (!when) return 'TBD';
-  const rest = when.replace(/^[A-Za-z]{3},\s+[A-Za-z]{3}\s+\d{1,2},?\s*/, '').trim();
+  const rest = when.replace(/^(?:[A-Za-z]{3},\s+)?[A-Za-z]{3}\s+\d{1,2},?\s*/, '').trim();
   return rest || 'TBD';
 }
