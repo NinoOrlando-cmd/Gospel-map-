@@ -36,7 +36,6 @@ No build step, no tests, no linter. Edit → push to `main` → live in ~60 seco
 | `api/refresh.js` | Daily Vercel Schedule `daily-refresh` (`vercel.json`, 5:00 AM America/New_York). The **only** code that spends search quota: runs all sources, merges, writes the snapshot. 401 without `Authorization: Bearer $CRON_SECRET` | `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN` |
 | `api/ticketmaster.js` | Sports, concerts, major venues in MA. Still public: the page's fallback when no snapshot exists (Ticketmaster is free) | `TICKETMASTER_API_KEY` |
 | `api/_serpapi.js` | Helper, not an endpoint: Google Events via SerpApi — 4 MA zones (run only by refresh.js) | `SERPAPI_KEY` |
-| `api/_searchapi.js` | Helper, not an endpoint: Google Events via SearchApi — 4 MA zones (run only by refresh.js) | `SEARCHAPI_KEY` |
 | `api/_snapshot.js` | Helper, not an endpoint: snapshot path, read from Blob, merge/de-dupe | — |
 | `api/create-donation.js` | Stripe Checkout session (POST) | `STRIPE_SECRET_KEY` |
 | `api/config.js` | Browser-safe settings for the frontend (CARTO tile key) | `CARTO_API_KEY` |
@@ -45,25 +44,25 @@ No build step, no tests, no linter. Edit → push to `main` → live in ~60 seco
 
 Files in `api/` starting with `_` are shared helpers; Vercel does not expose them as URLs.
 
-All API keys are in Vercel environment variables — never hardcode them. `api/config.js` may only return values that are public by design (the CARTO key appears in every tile URL); never return Stripe, SerpApi, SearchApi or Ticketmaster keys from it.
+All API keys are in Vercel environment variables — never hardcode them. `api/config.js` may only return values that are public by design (the CARTO key appears in every tile URL); never return Stripe, SerpApi or Ticketmaster keys from it.
 
 **Daily snapshot (scaling + quota guarantee):** visitors only ever load `/api/events`, which reads one JSON file (`events/latest.json`) from the `gospelmap-events` Blob store. Paid searches happen only when the Vercel Schedule `daily-refresh` calls `/api/refresh` (GET, with `Authorization: Bearer $CRON_SECRET`) once a day at 5 AM Boston time; on Hobby it may start up to 15 minutes late (jitter). New schedules on Preview branches start inactive, so previews don't spend searches. If a source fails, refresh keeps that source's events from the previous snapshot; it never overwrites a good snapshot with an empty one. To refresh by hand: Vercel dashboard → Schedules → `daily-refresh` → Run (or `vercel schedules invoke daily-refresh`). Run history is under Schedules too. (Migrated from the legacy `crons` field, Dec 2026.) If no snapshot exists, the page falls back to `/api/ticketmaster` only.
 
-**Quota protection (inside each source):** each event function keeps an in-memory cache plus a `CDN_CACHE` header, and serves `lastGood` data on failure. SerpApi and SearchApi cache for 24 h (one refresh a day ≈ 120 SerpApi searches/month vs 250 free); Ticketmaster for 6 h (each refresh is up to 5 Ticketmaster calls — free tier allows 5,000/day). There is deliberately no public force-refresh parameter — don't add one.
+**Quota protection (inside each source):** each event function keeps an in-memory cache plus a `CDN_CACHE` header, and serves `lastGood` data on failure. SerpApi caches for 24 h (one refresh a day ≈ 120 SerpApi searches/month vs 250 free); Ticketmaster for 6 h (each refresh is up to 5 Ticketmaster calls — free tier allows 5,000/day). There is deliberately no public force-refresh parameter — don't add one.
 
-**4 MA Zone Strategy** — each Google Events API covers Massachusetts via 4 zone queries:
+**4 MA Zone Strategy** — Google Events (SerpApi) covers Massachusetts via 4 zone queries:
 - **Boston Core** — Boston, Cambridge, Somerville, East Boston
 - **North Shore** — Salem, Lynn, Gloucester, Beverly, Peabody
 - **South Shore** — Quincy, Brockton, Plymouth, Weymouth
 - **West MA** — Worcester, Springfield, Lowell, Lawrence
 
-**`_serpapi.js` vs `_searchapi.js`** — nearly identical zone strategy, but differ in response shape: SerpAPI returns `data.events_results`; SearchAPI returns `data.events`. SearchAPI also appends `", Massachusetts, USA"` to the Nominatim geocode query. They are kept as separate fallbacks, not alternatives.
+**SearchApi was removed (Dec 2026):** its free tier is 100 searches once, not monthly, and it was used up. SerpApi (`data.events_results`) is the only Google Events source. Old snapshots may still contain `sapi_` ids until those events pass.
 
-**Ticketmaster** — fetches the next 30 days in pages of 200, up to 5 pages (Ticketmaster's 1,000-result limit), one page at a time 250 ms apart (5 requests/second limit). Returns events pre-geocoded (lat/lng from venue). Events with null coordinates and parking/add-on listings are filtered out. Same name + venue + day (matinee and evening shows, hourly tours) is collapsed into one event whose `time` lists the showtimes. Google Events APIs return `null` coordinates and rely on Nominatim geocoding.
+**Ticketmaster** — fetches the next 30 days in pages of 200, up to 5 pages (Ticketmaster's 1,000-result limit), one page at a time 250 ms apart (5 requests/second limit). Returns events pre-geocoded (lat/lng from venue). Events with null coordinates and parking/add-on listings are filtered out. Same name + venue + day (matinee and evening shows, hourly tours) is collapsed into one event whose `time` lists the showtimes. Google Events (SerpApi) returns `null` coordinates and relies on Nominatim geocoding.
 
-**Geocoding** — both Google Events APIs call Nominatim sequentially (Nominatim rate-limits parallel requests). Zone center coordinates are used as fallback with a small random offset to prevent pin stacking.
+**Geocoding** — `_serpapi.js` calls Nominatim sequentially (Nominatim rate-limits parallel requests). Zone center coordinates are used as fallback with a small random offset to prevent pin stacking.
 
-**Event ID prefixes:** `tm_` (Ticketmaster), `serp_` (SerpAPI), `sapi_` (SearchAPI).
+**Event ID prefixes:** `tm_` (Ticketmaster), `serp_` (SerpAPI). `sapi_` was SearchAPI (removed).
 
 ## Data Flow
 
@@ -145,7 +144,7 @@ Vercel is case-sensitive. API files must be lowercase:
 
 - **Frontend:** Vanilla JS, Leaflet.js, CARTO dark map tiles
 - **Backend:** Node.js serverless functions on Vercel
-- **APIs:** Ticketmaster, SerpApi, SearchApi (Google Events), Nominatim (geocoding)
+- **APIs:** Ticketmaster, SerpApi (Google Events), Nominatim (geocoding)
 - **Payments:** Stripe Checkout via `api/create-donation.js` (`STRIPE_SECRET_KEY` env var)
 - **Database (planned):** Supabase (free tier)
 - **Auth (planned):** Supabase Auth with Google OAuth

@@ -1,7 +1,7 @@
 // Public, browser-safe settings for the frontend.
 // Only put values here that are meant to be seen in the browser anyway.
 // The CARTO basemaps key is one of those: it goes in every map tile URL.
-// Never return Stripe, SerpApi, SearchApi or Ticketmaster keys from here.
+// Never return Stripe, SerpApi or Ticketmaster keys from here.
 export default function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET');

@@ -1,7 +1,7 @@
 // The only code that spends paid search quota. Vercel Cron calls it once a day
 // (see vercel.json); it fetches every source, merges them, and saves one file
 // to Vercel Blob. Visitors read that file through /api/events and never reach
-// SerpApi or SearchApi, however many of them there are.
+// SerpApi, however many of them there are.
 //
 // Protected by CRON_SECRET: Vercel Cron sends "Authorization: Bearer <CRON_SECRET>".
 // Anyone else gets 401.
@@ -9,14 +9,12 @@
 import { put } from '@vercel/blob';
 import ticketmaster from './ticketmaster.js';
 import serpapi from './_serpapi.js';
-import searchapi from './_searchapi.js';
 import { SNAPSHOT_PATH, readSnapshot, mergeEvents, todayISO } from './_snapshot.js';
 
 // id prefix -> source name, in merge priority order.
 const SOURCES = [
   { name: 'ticketmaster', prefix: 'tm_', handler: ticketmaster },
-  { name: 'serpapi', prefix: 'serp_', handler: serpapi },
-  { name: 'searchapi', prefix: 'sapi_', handler: searchapi }
+  { name: 'serpapi', prefix: 'serp_', handler: serpapi }
 ];
 
 // Run an existing (req, res) handler in-process and capture its JSON.
