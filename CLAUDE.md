@@ -33,7 +33,7 @@ No build step, no tests, no linter. Edit → push to `main` → live in ~60 seco
 | File | Purpose | Env Variable |
 |------|---------|-------------|
 | `api/events.js` | **What the page loads.** Serves the daily snapshot from Vercel Blob (CDN-cached 1 h); hides past events | `BLOB_READ_WRITE_TOKEN` |
-| `api/refresh.js` | Daily Vercel Cron job (`vercel.json`, 10:00 UTC). The **only** code that spends search quota: runs all sources, merges, writes the snapshot. 401 without `Authorization: Bearer $CRON_SECRET` | `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN` |
+| `api/refresh.js` | Daily Vercel Schedule `daily-refresh` (`vercel.json`, 5:00 AM America/New_York). The **only** code that spends search quota: runs all sources, merges, writes the snapshot. 401 without `Authorization: Bearer $CRON_SECRET` | `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN` |
 | `api/ticketmaster.js` | Sports, concerts, major venues in MA. Still public: the page's fallback when no snapshot exists (Ticketmaster is free) | `TICKETMASTER_API_KEY` |
 | `api/_serpapi.js` | Helper, not an endpoint: Google Events via SerpApi — 4 MA zones (run only by refresh.js) | `SERPAPI_KEY` |
 | `api/_searchapi.js` | Helper, not an endpoint: Google Events via SearchApi — 4 MA zones (run only by refresh.js) | `SEARCHAPI_KEY` |
@@ -47,7 +47,7 @@ Files in `api/` starting with `_` are shared helpers; Vercel does not expose the
 
 All API keys are in Vercel environment variables — never hardcode them. `api/config.js` may only return values that are public by design (the CARTO key appears in every tile URL); never return Stripe, SerpApi, SearchApi or Ticketmaster keys from it.
 
-**Daily snapshot (scaling + quota guarantee):** visitors only ever load `/api/events`, which reads one JSON file (`events/latest.json`) from the `gospelmap-events` Blob store. Paid searches happen only when Vercel Cron calls `/api/refresh` once a day (Hobby allows one run a day; on Pro the schedule can be hourly). If a source fails, refresh keeps that source's events from the previous snapshot; it never overwrites a good snapshot with an empty one. To refresh by hand: Vercel → project → Settings → Cron Jobs → Run. If no snapshot exists, the page falls back to `/api/ticketmaster` only.
+**Daily snapshot (scaling + quota guarantee):** visitors only ever load `/api/events`, which reads one JSON file (`events/latest.json`) from the `gospelmap-events` Blob store. Paid searches happen only when the Vercel Schedule `daily-refresh` calls `/api/refresh` (GET, with `Authorization: Bearer $CRON_SECRET`) once a day at 5 AM Boston time; on Hobby it may start up to 15 minutes late (jitter). New schedules on Preview branches start inactive, so previews don't spend searches. If a source fails, refresh keeps that source's events from the previous snapshot; it never overwrites a good snapshot with an empty one. To refresh by hand: Vercel dashboard → Schedules → `daily-refresh` → Run (or `vercel schedules invoke daily-refresh`). Run history is under Schedules too. (Migrated from the legacy `crons` field, Dec 2026.) If no snapshot exists, the page falls back to `/api/ticketmaster` only.
 
 **Quota protection (inside each source):** each event function keeps an in-memory cache plus a `CDN_CACHE` header, and serves `lastGood` data on failure. SerpApi and SearchApi cache for 24 h (one refresh a day ≈ 120 SerpApi searches/month vs 250 free); Ticketmaster for 6 h (each refresh is up to 5 Ticketmaster calls — free tier allows 5,000/day). There is deliberately no public force-refresh parameter — don't add one.
 
