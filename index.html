@@ -572,7 +572,7 @@ flex-shrink: 0;
     <div class="modal-cross">✝</div>
     <h2>Share GospelMap</h2>
     <p>Help other preachers and ministries find this tool.</p>
-    <div class="share-url-box" id="shareUrlBox">ninoorlando-cmd.github.io/Gospel-map-</div>
+    <div class="share-url-box" id="shareUrlBox">gospelmap.org</div>
     <button class="copy-btn" onclick="copyLink()">📋 Copy Link</button>
     <div class="share-socials">
       <button class="social-btn" onclick="shareToWhatsApp()">💬 WhatsApp</button>
@@ -583,10 +583,12 @@ flex-shrink: 0;
 </div>
 
 <script>
+// Old GitHub Pages copy: send visitors to the live site.
+if (/\.github\.io$/.test(location.hostname)) location.replace('https://gospelmap.org' + location.search);
+
 let map, markers = [], activeFilter = 'all', allEvents = [], loadingLive = false;
 let selectedDonation = 10;
-const APP_URL = 'https://ninoorlando-cmd.github.io/Gospel-map-';
-const API_URL = 'https://gospel-map.vercel.app/api/events';
+const APP_URL = 'https://gospelmap.org';
 // Same-origin /api/ when the page is served by Vercel (gospelmap.org, *.vercel.app, vercel dev).
 // Any other host (e.g. an old GitHub Pages copy) falls back to the production API.
 const API_BASE = /(^|\.)gospelmap\.org$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)
@@ -724,9 +726,9 @@ function loadEvents() {
   }
 
   Promise.allSettled([
-    fetch('https://gospel-map.vercel.app/api/ticketmaster').then(function(r){ return r.json(); }),
-    fetch('https://gospel-map.vercel.app/api/serpapi').then(function(r){ return r.json(); }),
-    fetch('https://gospel-map.vercel.app/api/searchapi').then(function(r){ return r.json(); })
+    fetch(API_BASE + '/api/ticketmaster').then(function(r){ return r.json(); }),
+    fetch(API_BASE + '/api/serpapi').then(function(r){ return r.json(); }),
+    fetch(API_BASE + '/api/searchapi').then(function(r){ return r.json(); })
   ]).then(function(results) {
     var combined = [];
     var seen = {};
@@ -978,7 +980,7 @@ async function goToDonate() {
   btn.textContent = 'Starting secure checkout…';
 
   try {
-    var res = await fetch('https://gospel-map.vercel.app/api/create-donation', {
+    var res = await fetch(API_BASE + '/api/create-donation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amount: amount })
