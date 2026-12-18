@@ -206,7 +206,10 @@ function collapseShowtimes(events) {
 // Parking passes, fan passes, merchandise and other add-ons are listed as
 // events, but they aren't crowds; the main game or show is listed separately.
 function isAddOn(name) {
-  return /\bparking\b|\bpremium seating\b|\bsuite rental\b|\b(fan|court|vip|club) pass\b|\breplica\b|\bgame ball\b|\bupgrade\b|\badd-on\b|\bmeet (&|and) greet\b/i.test(name || '');
+  return /\bparking\b|\bpremium seating\b|\bsuite rental\b|\b(fan|court|vip|club) pass\b|\breplica\b|\bgame ball\b|\bupgrade\b|\badd-on\b|\bmeet (&|and) greet\b/i.test(name || '') ||
+    // Building tours ("TD Garden Arena Tour", "Sports Museum Tour") are small groups,
+    // not crowds. Concert tours ("Rivalry Tour") don't match.
+    /\b(arena|stadium|ballpark|museum|backstage|building|venue) tour\b/i.test(name || '');
 }
 
 function shorten(text, max) {
