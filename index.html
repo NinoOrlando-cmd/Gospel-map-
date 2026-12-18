@@ -587,6 +587,10 @@ let map, markers = [], activeFilter = 'all', allEvents = [], loadingLive = false
 let selectedDonation = 10;
 const APP_URL = 'https://ninoorlando-cmd.github.io/Gospel-map-';
 const API_URL = 'https://gospel-map.vercel.app/api/events';
+// Same-origin /api/ when the page is served by Vercel (gospelmap.org, *.vercel.app, vercel dev).
+// Any other host (e.g. an old GitHub Pages copy) falls back to the production API.
+const API_BASE = /(^|\.)gospelmap\.org$|\.vercel\.app$|^localhost$|^127\.0\.0\.1$/.test(location.hostname)
+  ? '' : 'https://gospel-map.vercel.app';
 const CACHE_KEY = 'gospelmap_events_cache';
 const CACHE_TIME_KEY = 'gospelmap_cache_time';
 const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -655,9 +659,25 @@ function makeIcon(crowd) {
 
 function initMap() {
   map = L.map('map', { zoomControl: false }).setView([42.3601, -71.0589], 12);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '© CartoDB', maxZoom: 19 }).addTo(map);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
+  addBaseTiles();
   loadEvents();
+}
+
+// CARTO basemap tiles need a free API key (since Sept 2026). The key lives in the
+// CARTO_API_KEY Vercel env var and reaches the browser through /api/config.
+function addBaseTiles() {
+  function addLayer(key) {
+    var url = 'https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png' + (key ? '?key=' + encodeURIComponent(key) : '');
+    L.tileLayer(url, {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>',
+      maxZoom: 19
+    }).addTo(map);
+  }
+  fetch(API_BASE + '/api/config')
+    .then(function(r){ return r.json(); })
+    .then(function(cfg){ addLayer(cfg && cfg.cartoKey); })
+    .catch(function(){ addLayer(''); });
 }
 
 function showSkeletonList() {
