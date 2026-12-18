@@ -12,7 +12,7 @@ GospelMap is a ministry tool for street evangelists to find high-attendance even
 
 ## Architecture
 
-- **Frontend:** Single file `index.html` — all CSS, HTML, and JS in one file. No build step, no bundler.
+- **Frontend:** `index.html` (the map; all CSS, HTML and JS in one file) and `learn.html` (the Learn page). No build step, no bundler. `vercel.json` has `cleanUrls: true`, so `learn.html` is served at `/learn`.
 - **Backend:** Vercel serverless functions in `api/`
 - **Hosting:** Vercel — auto-deploys on every GitHub push to `main`
 - **Map:** Leaflet.js with CARTO `dark_all` raster tiles (needs `CARTO_API_KEY`, see below)
@@ -113,6 +113,13 @@ Key functions:
 - `switchTab(tab)` — mobile tab toggle between list view and map view
 
 CSS design tokens are in `:root` — `--gold`, `--dark`, `--surface`, `--surface2`, `--surface3`, `--text`, `--text-muted`, `--green`.
+
+## Learn page (`learn.html`, served at `/learn`)
+
+Teaching videos for evangelists: one YouTube playlist shown with YouTube's privacy-enhanced player (`youtube-nocookie.com/embed/videoseries?list=…`). Linked from the 📖 Learn button in the map page's header (desktop) and the Learn tab in the bottom bar (phones).
+
+- **To set or change the playlist:** edit `var PLAYLIST = '';` near the bottom of `learn.html` (paste the full playlist link or just the ID). Empty = a "coming soon" message linking to the official channel. Adding/removing videos happens on YouTube, no code change.
+- The playlist must be Public or Unlisted. Use only videos from the verified **@DerekPrinceMinistries** channel: AI-cloned fake Derek Prince channels exist, and views on the official channel support the ministry.
 
 ## Known Issues & Watch-outs
 
