@@ -11,6 +11,20 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const CDN_CACHE = 's-maxage=86400, stale-while-revalidate=86400, stale-if-error=604800';
 let _cache = { data: null, timestamp: 0, lastGood: null };
 
+// Time limits so one slow answer can't hold up the whole daily refresh.
+const SEARCH_TIMEOUT_MS = 20 * 1000;  // each SerpApi search
+const GEOCODE_TIMEOUT_MS = 5 * 1000;  // each Nominatim lookup
+const GEOCODE_BUDGET_MS = 90 * 1000;  // all lookups together; the rest use zone centers
+const GEOCODE_GAP_MS = 1100;          // Nominatim's usage policy: at most 1 request a second
+
+function fetchWithTimeout(url, options, ms) {
+  return fetch(url, Object.assign({}, options, { signal: AbortSignal.timeout(ms) }));
+}
+
+function sleep(ms) {
+  return new Promise(function(r) { setTimeout(r, ms); });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET');
@@ -46,8 +60,10 @@ export default async function handler(req, res) {
     var allEvents = [];
     var seen = {};
 
-    for (var i = 0; i < ZONES.length; i++) {
-      var zone = ZONES[i];
+    // The four zone searches run at the same time (they used to run one after
+    // another), each with its own time limit. Results are then read in zone order,
+    // so de-duplication works the same as before.
+    var zoneResults = await Promise.all(ZONES.map(async function(zone) {
       try {
         var url = 'https://serpapi.com/search.json' +
           '?engine=google_events' +
@@ -57,14 +73,22 @@ export default async function handler(req, res) {
           '&hl=en' +
           '&api_key=' + API_KEY;
 
-        var response = await fetch(url);
+        var response = await fetchWithTimeout(url, {}, SEARCH_TIMEOUT_MS);
         if (!response.ok) {
           console.warn('SerpAPI zone skipped:', zone.name, response.status);
-          continue;
+          return [];
         }
-
         var data = await response.json();
-        var events = data.events_results || [];
+        return data.events_results || [];
+      } catch (zoneErr) {
+        console.error('Zone error:', zone.name, zoneErr.message);
+        return [];
+      }
+    }));
+
+    for (var i = 0; i < ZONES.length; i++) {
+      var zone = ZONES[i];
+      var events = zoneResults[i];
 
         events.forEach(function(ev) {
           var dateISO = ev.date ? isoFromMonthDay(ev.date.start_date || ev.date.when) : null;
@@ -101,10 +125,6 @@ export default async function handler(req, res) {
             needsGeocode: true
           });
         });
-
-      } catch (zoneErr) {
-        console.error('Zone error:', zone.name, zoneErr.message);
-      }
     }
 
     var geocoded = await geocodeEvents(allEvents);
@@ -155,6 +175,11 @@ async function geocodeEvents(events) {
     'West MA': { lat: 42.2626, lng: -71.8023 },
   };
 
+  // Several events often share one venue address: look each address up once.
+  var found = {};
+  var started = Date.now();
+  var lookups = 0;
+
   for (var i = 0; i < events.length; i++) {
     var ev = events[i];
 
@@ -163,24 +188,33 @@ async function geocodeEvents(events) {
       continue;
     }
 
-    try {
-      var geoUrl = 'https://nominatim.openstreetmap.org/search' +
-        '?q=' + encodeURIComponent(ev.address) +
-        '&format=json&limit=1&countrycodes=us';
+    var key = ev.address.toLowerCase().trim();
+    if (!(key in found) && Date.now() - started < GEOCODE_BUDGET_MS) {
+      found[key] = null;
+      try {
+        if (lookups > 0) await sleep(GEOCODE_GAP_MS);
+        lookups++;
+        var geoUrl = 'https://nominatim.openstreetmap.org/search' +
+          '?q=' + encodeURIComponent(ev.address) +
+          '&format=json&limit=1&countrycodes=us';
 
-      var geoRes = await fetch(geoUrl, {
-        headers: { 'User-Agent': 'GospelMap/1.0' }
-      });
+        var geoRes = await fetchWithTimeout(geoUrl, {
+          headers: { 'User-Agent': 'GospelMap/1.0' }
+        }, GEOCODE_TIMEOUT_MS);
 
-      if (geoRes.ok) {
-        var geoData = await geoRes.json();
-        if (geoData && geoData[0]) {
-          ev.lat = parseFloat(geoData[0].lat);
-          ev.lng = parseFloat(geoData[0].lon);
+        if (geoRes.ok) {
+          var geoData = await geoRes.json();
+          if (geoData && geoData[0]) {
+            found[key] = { lat: parseFloat(geoData[0].lat), lng: parseFloat(geoData[0].lon) };
+          }
         }
+      } catch (e) {
+        // Timed out or failed: fall through to zone fallback
       }
-    } catch (e) {
-      // Fall through to zone fallback
+    }
+    if (found[key]) {
+      ev.lat = found[key].lat;
+      ev.lng = found[key].lng;
     }
 
     if (!ev.lat || !ev.lng) {
