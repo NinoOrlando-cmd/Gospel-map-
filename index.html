@@ -487,6 +487,14 @@ border-radius: 50%;
 animation: spin 0.8s linear infinite;
 flex-shrink: 0;
 }
+.coming-soon {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 9px; font-weight: 700; line-height: 12px;
+  letter-spacing: 0.8px; text-transform: uppercase; text-align: center;
+  color: var(--gold); white-space: nowrap; pointer-events: none;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000;
+}
+
 </style>
 
 </head>
@@ -736,10 +744,69 @@ function makeIcon(crowd) {
   });
 }
 
+// "Coming soon" labels on the other 49 states. Name, then where the label goes.
+// Order matters: when labels would overlap, earlier states win, so the small
+// Northeast states are listed last.
+var COMING_SOON_STATES = [
+  ['Alaska',64.2,-152.5], ['Texas',31.5,-99.3], ['California',37.2,-119.5], ['Montana',47.0,-109.6],
+  ['New Mexico',34.4,-106.1], ['Arizona',34.3,-111.7], ['Nevada',39.3,-116.6], ['Colorado',39.0,-105.5],
+  ['Oregon',43.9,-120.6], ['Wyoming',43.0,-107.6], ['Michigan',43.5,-84.8], ['Minnesota',46.3,-94.3],
+  ['Utah',39.3,-111.7], ['Idaho',44.4,-114.6], ['Kansas',38.5,-98.4], ['Nebraska',41.5,-99.8],
+  ['South Dakota',44.4,-100.2], ['Washington',47.4,-120.5], ['North Dakota',47.5,-100.5], ['Oklahoma',35.6,-97.5],
+  ['Missouri',38.4,-92.5], ['Florida',28.3,-81.7], ['Wisconsin',44.6,-89.9], ['Georgia',32.7,-83.4],
+  ['Illinois',40.0,-89.2], ['Iowa',42.0,-93.5], ['New York',42.9,-75.5], ['North Carolina',35.5,-79.4],
+  ['Arkansas',34.9,-92.4], ['Alabama',32.8,-86.8], ['Louisiana',31.0,-92.0], ['Mississippi',32.7,-89.7],
+  ['Pennsylvania',40.9,-77.8], ['Ohio',40.3,-82.8], ['Virginia',37.5,-78.8], ['Tennessee',35.9,-86.4],
+  ['Kentucky',37.5,-85.3], ['Indiana',39.9,-86.3], ['Maine',45.4,-69.2], ['South Carolina',33.9,-80.9],
+  ['West Virginia',38.6,-80.6], ['Hawaii',20.7,-156.5], ['Vermont',44.1,-72.7], ['New Hampshire',43.7,-71.6],
+  ['New Jersey',40.1,-74.7], ['Maryland',39.0,-76.8], ['Connecticut',41.6,-72.7], ['Delaware',39.0,-75.5],
+  ['Rhode Island',41.7,-71.5]
+];
+var comingSoonLayer;
+
+// Redraws the labels for the current zoom. Labels only show when zoomed out far
+// enough to see whole states, and any that would overlap another are skipped.
+function drawComingSoon() {
+  comingSoonLayer.clearLayers();
+  var zoom = map.getZoom();
+  if (zoom > 7) return;
+
+  var twoLines = zoom <= 4;
+  var w = twoLines ? 46 : 84, h = twoLines ? 24 : 12, drop = 6; // drop: sit under the state name
+  // Keep Massachusetts (and its event pins) clear: the mainland, then Cape Cod.
+  var used = [[[42.75, -73.5], [42.05, -70.6]], [[42.05, -70.8], [41.5, -69.9]]].map(function(area) {
+    var nw = map.project(area[0], zoom), se = map.project(area[1], zoom);
+    return { x1: nw.x - 4, y1: nw.y - 4, x2: se.x + 4, y2: se.y + 4 };
+  });
+
+  COMING_SOON_STATES.forEach(function(state) {
+    var p = map.project([state[1], state[2]], zoom);
+    var box = { x1: p.x - w / 2, y1: p.y + drop, x2: p.x + w / 2, y2: p.y + drop + h };
+    var overlaps = used.some(function(u) {
+      return box.x1 < u.x2 && box.x2 > u.x1 && box.y1 < u.y2 && box.y2 > u.y1;
+    });
+    if (overlaps) return;
+    used.push(box);
+    L.marker([state[1], state[2]], {
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: -100000, // always under event pins
+      icon: L.divIcon({
+        className: 'coming-soon',
+        html: twoLines ? 'Coming<br>soon' : 'Coming soon',
+        iconSize: [w, h],
+        iconAnchor: [w / 2, -drop]
+      })
+    }).addTo(comingSoonLayer);
+  });
+}
+
 function initMap() {
   map = L.map('map', { zoomControl: false }).setView([42.3601, -71.0589], 12);
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   addBaseTiles();
+  comingSoonLayer = L.layerGroup().addTo(map);
+  map.on('zoomend', drawComingSoon);
   loadEvents();
 }
 
