@@ -115,6 +115,17 @@ Key functions:
 
 CSS design tokens are in `:root` — `--gold`, `--dark`, `--surface`, `--surface2`, `--surface3`, `--text`, `--text-muted`, `--green`.
 
+## Visitor Counting
+
+Vercel Web Analytics: the script tag at the end of `index.html` loads `/_vercel/insights/script.js`, which Vercel serves on every deployment. Numbers are in the Vercel dashboard under gospel-map → Analytics (production only by default; previews are counted separately).
+
+- **Every HTML page needs the tag.** A page without it is not counted.
+- Free (Hobby) plan: 50,000 page views a month and 1 month of history. Over that, counting pauses; the site is not affected.
+- No cookies. A visitor is an anonymous hash that resets daily, so someone who comes back on another day counts again.
+- Button taps ("custom events", e.g. Near Me) need the Pro plan, so only page views are counted.
+- The script skips automated browsers, so headless tests never show up in the numbers.
+- `service-worker.js` must keep ignoring `/_vercel/`, or installed apps get stuck on an old copy of the script.
+
 ## Known Issues & Watch-outs
 
 ### API Base and Share URL
@@ -123,7 +134,7 @@ All fetches use `API_BASE + '/api/...'`. `API_BASE` is `''` (same origin) on gos
 
 ### Service Worker Cache
 
-`service-worker.js` uses cache name `gospelmap-v2`. Strategy: page loads are network-first (cached page only when offline), so `index.html` changes reach installed apps without a bump; `/api/` calls are network-only; non-GET requests are not intercepted; other same-origin assets (icons, manifest) are cache-first — **bump `CACHE_NAME` when those change**; external resources (Leaflet, fonts) are network-with-cache-fallback; map tiles (`cartocdn`) are never cached.
+`service-worker.js` uses cache name `gospelmap-v2`. Strategy: page loads are network-first (cached page only when offline), so `index.html` changes reach installed apps without a bump; `/api/` calls are network-only; non-GET requests are not intercepted; other same-origin assets (icons, manifest) are cache-first — **bump `CACHE_NAME` when those change**; `/_vercel/` (visitor counting) is ignored; external resources (Leaflet, fonts) are network-with-cache-fallback; map tiles (`cartocdn`) are never cached.
 
 ### File Corruption (Critical)
 
