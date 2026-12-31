@@ -105,6 +105,7 @@ Key functions:
 - `filterEvents(type, el)` / `sortEvents(type, el)` — update state and call `renderAll()`
 - `focusEvent(ev)` — pans map to event, opens popup, scrolls sidebar card into view
 - `makeIcon(crowd)` — returns a sized/colored Leaflet `DivIcon` based on crowd number
+- `drawComingSoon()` — "Coming soon" labels on the other 49 states (`COMING_SOON_STATES`), shown at zoom 7 and below; overlapping labels are skipped. When a state goes live, remove it from the list
 - `initMap()` — initializes Leaflet with CartoDB dark tiles
 - `locateMe()` — geolocation button handler; on success calls `setOrigin()` (switches to Nearest); if denied, the button says to pick a city
 - `setOrigin(lat, lng, label)` — sets `origin`, updates the sidebar label, switches sort to Nearest
