@@ -121,7 +121,8 @@ CSS design tokens are in `:root` (dark mode); `[data-theme="light"]` right below
 Tapping the logo (top left, marked with a small gear) opens Settings, which offers Dark, Light and System. There is deliberately no Settings tab: Sora wants the phone tab bar uncrowded. The choice is saved in localStorage as `gospelmap_theme`; nothing saved = dark. The script at the top of `<head>` sets `data-theme` on `<html>` before anything paints, so the page never flashes the wrong colors.
 
 - **Never write a fixed color in CSS or JS.** Use a token, and if you add one, give it a value in both blocks. Dark text on a gold button (`#0D0D0D`) is the exception: it works in both.
-- `--gold` is for filled buttons. For gold **text and thin lines** use `--accent`: plain gold on white is unreadable.
+- Dark mode is black and gold; light mode is white and gold. `--gold` is for filled buttons in both. For **text and thin lines** use `--accent`, which is gold in dark mode and bronze in light mode: gold on white is only 2:1 contrast.
+- Icons in the tab bar and Settings are inline SVGs with class `icon`, colored by `--icon` (gold on black, bronze on white). Don't use emoji there: they look different on every phone and ignore the theme.
 - Light mode is for reading outside in the sun: keep text at 7:1 contrast or better.
 - Pin and card colors are `--crowd-1` to `--crowd-5` (`crowdColor()` returns the token).
 - A new page (e.g. `learn.html`) needs the same `<head>` script and both token blocks.
