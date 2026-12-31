@@ -15,7 +15,7 @@ GospelMap is a ministry tool for street evangelists to find high-attendance even
 - **Frontend:** Single file `index.html` — all CSS, HTML, and JS in one file. No build step, no bundler.
 - **Backend:** Vercel serverless functions in `api/`
 - **Hosting:** Vercel — auto-deploys on every GitHub push to `main`
-- **Map:** Leaflet.js with CARTO `dark_all` raster tiles (needs `CARTO_API_KEY`, see below)
+- **Map:** Leaflet.js with CARTO raster tiles: `dark_all` in dark mode, `voyager` in light mode (needs `CARTO_API_KEY`, see below)
 - **PWA:** `manifest.json` + `service-worker.js`
 
 ## Development
@@ -83,7 +83,7 @@ All API keys are in Vercel environment variables — never hardcode them. `api/c
   - Unknown Google venue: keyword guess from the title
   - Ticketmaster's `venue.upcomingEvents._total` is a count of upcoming events, **not** capacity — never use it as a crowd size
 - `capacity`: venue capacity from the table, or `null`; `crowdBasis`: one line shown in the popup saying where `crowd` came from
-- Crowd color scale: green < 3K → blue < 10K → gold < 30K → orange < 100K → red ≥ 100K
+- Crowd color scale (each has a dark-mode and a light-mode shade): green < 3K → blue < 10K → gold < 30K → orange < 100K → red ≥ 100K
 
 ## Frontend JS Structure (`index.html`)
 
@@ -106,14 +106,25 @@ Key functions:
 - `focusEvent(ev)` — pans map to event, opens popup, scrolls sidebar card into view
 - `makeIcon(crowd)` — returns a sized/colored Leaflet `DivIcon` based on crowd number
 - `drawComingSoon()` — "Coming soon" labels on the other 49 states (`COMING_SOON_STATES`), shown at zoom 7 and below; overlapping labels are skipped. When a state goes live, remove it from the list
-- `initMap()` — initializes Leaflet with CartoDB dark tiles
+- `initMap()` — initializes Leaflet; `addBaseTiles()` / `tileUrl()` pick the map tiles for the current theme
 - `locateMe()` — geolocation button handler; on success calls `setOrigin()` (switches to Nearest); if denied, the button says to pick a city
 - `setOrigin(lat, lng, label)` — sets `origin`, updates the sidebar label, switches sort to Nearest
 - `distanceMiles()` / `eventDistance(ev)` / `formatMiles()` — haversine distance helpers
 - `changeCity(val)` — dropdown fallback for manual city selection; also calls `setOrigin()` from the city center
 - `switchTab(tab)` — mobile tab toggle between list view and map view
+- `openSettings()` / `setTheme(choice)` / `updateTheme()` — Settings panel and color theme (see Light and Dark)
 
-CSS design tokens are in `:root` — `--gold`, `--dark`, `--surface`, `--surface2`, `--surface3`, `--text`, `--text-muted`, `--green`.
+CSS design tokens are in `:root` (dark mode); `[data-theme="light"]` right below overrides them for light mode.
+
+### Light and Dark
+
+Settings (⚙️ in the header on desktop, a tab on phones) offers Dark, Light and System. The choice is saved in localStorage as `gospelmap_theme`; nothing saved = dark. The script at the top of `<head>` sets `data-theme` on `<html>` before anything paints, so the page never flashes the wrong colors.
+
+- **Never write a fixed color in CSS or JS.** Use a token, and if you add one, give it a value in both blocks. Dark text on a gold button (`#0D0D0D`) is the exception: it works in both.
+- `--gold` is for filled buttons. For gold **text and thin lines** use `--accent`: plain gold on white is unreadable.
+- Light mode is for reading outside in the sun: keep text at 7:1 contrast or better.
+- Pin and card colors are `--crowd-1` to `--crowd-5` (`crowdColor()` returns the token).
+- A new page (e.g. `learn.html`) needs the same `<head>` script and both token blocks.
 
 ## Known Issues & Watch-outs
 
@@ -133,7 +144,7 @@ When files are transferred via email or Microsoft Teams, backtick (`` ``` ``) an
 
 ### iPhone Notch / Dynamic Island
 
-`<meta name="viewport" content="..., viewport-fit=cover">` and `padding: env(safe-area-inset-top) 0 0 24px` on `header` extend the header background into the notch/Dynamic Island. The `html` element has `background: #141414` (same as `--surface`) to fill any gap behind the status bar. `body` uses `height: 100dvh` (no padding-top). The mobile tab bar uses `padding-bottom: env(safe-area-inset-bottom)` for the home indicator. If you change the header color, update both `--surface` and the `html { background }` rule.
+`<meta name="viewport" content="..., viewport-fit=cover">` and `padding: env(safe-area-inset-top) 0 0 24px` on `header` extend the header background into the notch/Dynamic Island. The `html` element uses `var(--surface)` too, to fill any gap behind the status bar. In light mode the header keeps a dark strip there, because the installed iPhone app always draws a white clock and battery (`black-translucent`). `body` uses `height: 100dvh` (no padding-top). The mobile tab bar uses `padding-bottom: env(safe-area-inset-bottom)` for the home indicator. To change the header color, change `--surface`.
 
 ### Case Sensitivity
 
