@@ -100,7 +100,7 @@ Key functions:
 - `showSkeletonList()` — renders 5 animated placeholder cards while waiting for first fetch
 - `showNoDataState()` — renders an error message when APIs return nothing and no cache exists (also on the map)
 - `setMapStatus(text, spinning)` — floating message at the top of the map (`#mapStatus`): "Loading events…", "Updating events…", or the error; `null` hides it
-- `renderAll()` — clears markers and list, re-renders filtered+sorted events
+- `renderAll()` — clears markers and list, re-renders filtered+sorted events. Overlapping pins are stacked with the biggest crowd on top, and the soonest event on top when crowds tie
 - `getFiltered()` — applies `activeFilter` and `activeSort` to `allEvents`
 - `filterEvents(type, el)` / `sortEvents(type, el)` — update state and call `renderAll()`
 - `focusEvent(ev)` — pans map to event, opens popup, scrolls sidebar card into view
