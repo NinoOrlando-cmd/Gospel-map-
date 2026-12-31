@@ -300,6 +300,23 @@ background: none; border: none; color: var(--text-muted);
 font-size: 12px; cursor: pointer; text-decoration: underline;
 }
 
+/* Thank-you screen after a donation. The Bible is gold in dark mode, bronze in light mode. */
+.thanks-bible {
+width: 140px; height: 112px; margin-bottom: 10px;
+color: var(--icon, var(--gold)); fill: none; stroke: currentColor;
+stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.thanks-bible .page { fill: currentColor; fill-opacity: 0.13; }
+.thanks-bible .cross { stroke-width: 5; }
+.thanks-bible .words { stroke-width: 2; stroke-opacity: 0.6; }
+.thanks-bible .glow { stroke-opacity: 0.55; }
+.thanks-bible .ribbon { fill: currentColor; stroke-width: 1.5; }
+.thanks-verse {
+margin: 0 0 26px; color: var(--text);
+font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 19px; line-height: 1.4;
+}
+.thanks-verse cite { display: block; margin-top: 6px; font-family: sans-serif; font-style: normal; font-size: 12px; color: var(--text-muted); }
+
 .share-url-box {
 background: var(--surface2); border: 1px solid #444;
 border-radius: 10px; padding: 12px 16px;
@@ -591,6 +608,26 @@ flex-shrink: 0;
     <div class="donate-error" id="donateError"></div>
     <button class="donate-now-btn" id="donateNowBtn" onclick="goToDonate()">Donate $10 — Stripe Checkout</button>
     <button class="modal-close" onclick="closeDonation()">Maybe later</button>
+  </div>
+</div>
+
+<!-- THANK-YOU MODAL: opens when Stripe sends the donor back (see showDonationResult) -->
+
+<div class="modal-overlay" id="thanksModal" onclick="if (event.target === this) closeThanks()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="thanksTitle">
+    <svg class="thanks-bible" viewBox="0 0 140 112" role="img" aria-label="An open Bible">
+      <path class="glow" d="M70 21V6M52 22 46 9M88 22l6-13M35 25 26 15M105 25l9-10"/>
+      <path d="M8 36v60c24-5 47-3 62 7 15-10 38-12 62-7V36"/>
+      <path class="page" d="M70 42C55 31 35 28 14 32v57c21-4 41-1 56 9z"/>
+      <path class="page" d="M70 42c15-11 35-14 56-10v57c-21-4-41-1-56 9z"/>
+      <path class="cross" d="M41 43v33M31.5 53h19"/>
+      <path class="words" d="M81 49c10-5 22-7 34-6M81 59c10-5 22-7 34-6M81 69c10-5 22-7 34-6M81 79c7-3 14-5 22-5.5"/>
+      <path class="ribbon" d="M66 96v13l4-3.5 4 3.5V96"/>
+    </svg>
+    <h2 id="thanksTitle">Thank you!</h2>
+    <p>Your gift went through. It helps preachers find the crowds and share the Good News.</p>
+    <blockquote class="thanks-verse">“God loves a cheerful giver.”<cite>2 Corinthians 9:7</cite></blockquote>
+    <button class="donate-now-btn" onclick="closeThanks()">Back to the map</button>
   </div>
 </div>
 
@@ -1076,6 +1113,17 @@ function changeCity(val) {
 function openDonation() { document.getElementById('donationModal').classList.add('open'); }
 function closeDonation() { document.getElementById('donationModal').classList.remove('open'); }
 
+// Stripe sends donors back to /?donation=success, or ?donation=cancelled if they backed out
+// (set in api/create-donation.js). Thank them, then clean the address so a refresh or a
+// copied link doesn't show it again. It's only a message: the record of a payment is in Stripe.
+function showDonationResult() {
+  var result = new URLSearchParams(location.search).get('donation');
+  if (!result) return;
+  if (result === 'success') document.getElementById('thanksModal').classList.add('open');
+  history.replaceState(null, '', location.pathname);
+}
+function closeThanks() { document.getElementById('thanksModal').classList.remove('open'); }
+
 function showDonateError(msg) {
   var e = document.getElementById('donateError');
   e.textContent = msg;
@@ -1223,6 +1271,7 @@ function initMobile() {
   }
 }
 
+showDonationResult();
 window.addEventListener('load', function(){ initMap(); initMobile(); });
 
 if ('serviceWorker' in navigator) {
