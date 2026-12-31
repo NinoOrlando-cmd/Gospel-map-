@@ -922,6 +922,13 @@ function renderAll() {
     return;
   }
 
+  // Pins overlap at busy spots. Stack them so the biggest crowd is on top and, when
+  // crowds tie (a month of games at one arena), the soonest event is.
+  var stackLevel = new Map(filtered.slice().sort(function(a, b) {
+    var da = eventDay(a) || Infinity, db = eventDay(b) || Infinity;
+    return a.crowd - b.crowd || db - da;
+  }).map(function(ev, i) { return [ev, i]; }));
+
   filtered.forEach(function(ev) {
     var card = document.createElement('div');
     card.className = 'event-card';
@@ -943,7 +950,10 @@ function renderAll() {
     card.onclick = function(){ focusEvent(ev); };
     list.appendChild(card);
 
-    var marker = L.marker([ev.lat, ev.lng], { icon: makeIcon(ev.crowd) })
+    var marker = L.marker([ev.lat, ev.lng], {
+      icon: makeIcon(ev.crowd),
+      zIndexOffset: stackLevel.get(ev) * 100 // steps of 100: Leaflet also adds the pin's vertical position
+    })
       .addTo(map)
       .bindPopup(buildPopup(ev), { maxWidth: 260 });
 
