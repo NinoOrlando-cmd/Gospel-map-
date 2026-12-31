@@ -772,7 +772,8 @@ function drawComingSoon() {
   if (zoom > 7) return;
 
   var twoLines = zoom <= 4;
-  var w = twoLines ? 46 : 84, h = twoLines ? 24 : 12, drop = 6; // drop: sit under the state name
+  var w = twoLines ? 46 : 84, h = twoLines ? 24 : 12;
+  var drop = twoLines ? 6 : 14; // sit under the state names the map tiles print from zoom 5
   // Keep Massachusetts (and its event pins) clear: the mainland, then Cape Cod.
   var used = [[[42.75, -73.5], [42.05, -70.6]], [[42.05, -70.8], [41.5, -69.9]]].map(function(area) {
     var nw = map.project(area[0], zoom), se = map.project(area[1], zoom);
