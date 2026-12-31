@@ -37,7 +37,7 @@ No build step, no tests, no linter. Edit → push to `main` → live in ~60 seco
 | `api/ticketmaster.js` | Sports, concerts, major venues in MA. Still public: the page's fallback when no snapshot exists (Ticketmaster is free) | `TICKETMASTER_API_KEY` |
 | `api/_serpapi.js` | Helper, not an endpoint: Google Events via SerpApi — 4 MA zones (run only by refresh.js) | `SERPAPI_KEY` |
 | `api/_snapshot.js` | Helper, not an endpoint: snapshot path, read from Blob, merge/de-dupe | — |
-| `api/create-donation.js` | Stripe Checkout session (POST) | `STRIPE_SECRET_KEY` |
+| `api/create-donation.js` | Stripe Checkout session (POST). Stripe returns donors to `/?donation=success` or `/?donation=cancelled`; `showDonationResult()` in `index.html` shows the thank-you screen and cleans the address | `STRIPE_SECRET_KEY` |
 | `api/config.js` | Browser-safe settings for the frontend (CARTO tile key) | `CARTO_API_KEY` |
 | `api/_venues.js` | Helper, not an endpoint: MA venue capacity table + crowd estimate | — |
 | `api/_dates.js` | Helper, not an endpoint: date formatting, adds the year to Google dates | — |
