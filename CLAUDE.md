@@ -118,7 +118,7 @@ CSS design tokens are in `:root` (dark mode); `[data-theme="light"]` right below
 
 ### Light and Dark
 
-Settings (⚙️ in the header on desktop, a tab on phones) offers Dark, Light and System. The choice is saved in localStorage as `gospelmap_theme`; nothing saved = dark. The script at the top of `<head>` sets `data-theme` on `<html>` before anything paints, so the page never flashes the wrong colors.
+Tapping the logo (top left, marked with a small gear) opens Settings, which offers Dark, Light and System. There is deliberately no Settings tab: Sora wants the phone tab bar uncrowded. The choice is saved in localStorage as `gospelmap_theme`; nothing saved = dark. The script at the top of `<head>` sets `data-theme` on `<html>` before anything paints, so the page never flashes the wrong colors.
 
 - **Never write a fixed color in CSS or JS.** Use a token, and if you add one, give it a value in both blocks. Dark text on a gold button (`#0D0D0D`) is the exception: it works in both.
 - `--gold` is for filled buttons. For gold **text and thin lines** use `--accent`: plain gold on white is unreadable.
