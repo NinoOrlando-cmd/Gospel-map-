@@ -28,6 +28,10 @@ self.addEventListener('fetch', function(e) {
 
   var url = new URL(e.request.url);
 
+  // Vercel's own scripts (visitor counting): leave them to the browser. Cached here,
+  // installed apps would keep an old copy forever.
+  if (url.pathname.indexOf('/_vercel/') === 0) return;
+
   // API calls (same-origin /api/ or the production host): network only, never cached here.
   if (url.pathname.indexOf('/api/') === 0) {
     e.respondWith(
