@@ -1408,7 +1408,7 @@ async function goToDonate() {
 
 function shareApp() {
   if (navigator.share) {
-    navigator.share({ title:'GospelMap', text:'Find crowds to preach the Gospel to near you!', url:APP_URL });
+    navigator.share({ title:'GospelMap', text:'Find Crowds to preach the Gospel near you', url:APP_URL });
   } else {
     document.getElementById('shareModal').classList.add('open');
   }
@@ -1425,11 +1425,11 @@ function copyLink() {
 }
 
 function shareToWhatsApp() {
-  window.open('https://wa.me/?text=Find%20crowds%20to%20preach%20to%20with%20GospelMap%20' + encodeURIComponent(APP_URL), '_blank');
+  window.open('https://wa.me/?text=Find%20Crowds%20to%20preach%20the%20Gospel%20near%20you%20' + encodeURIComponent(APP_URL), '_blank');
 }
 
 function shareToSMS() {
-  window.open('sms:?body=Check%20out%20GospelMap%20-%20find%20crowds%20to%20preach%20to!%20' + encodeURIComponent(APP_URL), '_blank');
+  window.open('sms:?body=Find%20Crowds%20to%20preach%20the%20Gospel%20near%20you%20' + encodeURIComponent(APP_URL), '_blank');
 }
 
 function switchTab(tab) {
